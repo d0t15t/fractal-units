@@ -1,17 +1,30 @@
 # CLAUDE.md
 
-loam is a modular audio patcher (granular/feedback, with a preset morph surface), currently a browser prototype: Vite + TypeScript + Web Audio, no UI framework.
+loam is a modular audio patcher (granular/feedback, with a preset morph surface). The UI is Vite + TypeScript with no framework. The audio engine is Rust compiled to WebAssembly, running in one AudioWorklet. The original Web Audio engine is kept for comparison (`?engine=webaudio`).
 
 ## Commands
 
-- `npm run dev`: dev server on 5173
-- `npm run build`: `tsc` then `vite build`. Run it after changes; there are no tests yet.
+- `npm run dev`: builds the WASM engine (`predev`), then the dev server on 5173
+- `npm run build`: engine build, then `tsc`, then `vite build`
+- `npm run build:engine`: rebuild only `src/engine/wasm/loam_engine.wasm` (gitignored); reload the page after
+- `npm run test:engine`: `cargo test` for the Rust crate in `engine/`
+
+Rust was installed with rustup's `--no-modify-path`, so a shell may need `export PATH="$HOME/.cargo/bin:$PATH"` before cargo or the npm engine scripts work.
+
+In dev, `window.loam` exposes `{ patch, engine }` for console debugging (e.g. attach an AnalyserNode to `loam.engine.node` to measure output).
 
 ## Architecture rules
 
 - `src/model/` is plain, JSON-serialisable data and must not import from `engine/` or `ui/`. `Patch` is the single source of truth and emits `PatchEvent`s.
-- The UI (`src/ui/`) changes audio state only through `Patch` methods. The engine (`src/engine/`) only listens to patch events. Keep that one-way flow: it is what lets the engine be replaced (planned: Rust → WASM, then native via Tauri).
-- Adding a module takes two edits: a `ModuleSpec` in `src/model/specs.ts` (ports, params) and a factory with the same `type` in `src/engine/factories.ts`. Param `name`s must match between the two (and the worklet's `parameterDescriptors` if there is one).
-- AudioWorklet processors live in `src/engine/worklets/` and are loaded with `?worker&url` imports. Inside `process()`: no allocation, no closures created per sample.
-- Morphing interpolates in normalised (slider) space via `toNorm`/`fromNorm`, so exponential params blend perceptually. Discrete (`options`) params round.
-- Web Audio only allows feedback cycles that contain a `DelayNode`; a cycle without one goes silent.
+- The UI (`src/ui/`) changes audio state only through `Patch` methods. Engines (`src/engine/`, implementing `AudioEngine` in `types.ts`) only listen to patch events.
+- Adding a module means:
+  1. a `ModuleSpec` in `src/model/specs.ts`
+  2. an entry in `MODULES` in `engine/src/modules/mod.rs` with the same type name and the same param names **in the same order**
+  3. optionally, a factory in `src/engine/factories.ts` for the Web Audio engine
+
+  `WasmEngine.checkRegistry` compares specs.ts with the engine's `loam_describe` JSON at startup and refuses to start if they disagree.
+- The wire format is by index: the host sends type indices and param indices from the Rust registry order. Node handles are chosen by the main thread (`protocol.ts`).
+- The Rust `Engine` is host-agnostic. Keep browser specifics (mic, file decoding) on the JS side; the worklet host (`worklets/wasm-host.ts`) only copies blocks in and out and applies commands.
+- WASM memory can grow on any call that allocates. Call the export first, then take `memory.buffer`, and rebuild typed-array views when the buffer changes.
+- Feedback: in the Rust engine a backward edge reads the previous 128-frame block. Module outputs are clamped to ±16 and NaN is zeroed, and the master bus has a DC blocker and a limiter. Don't remove these without another guard against runaway loops.
+- Real-time code (`Module::process`, the worklet's `process()`): no allocation, no locking. Graph rebuilds currently allocate on the audio thread when topology changes; that's a known Phase 2 gap.

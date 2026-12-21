@@ -1,0 +1,37 @@
+// Messages from the main thread to the WASM host worklet. Node handles are
+// chosen by the main thread so commands can stream without replies.
+// Type and param indices follow the Rust registry (engine/src/modules/mod.rs).
+
+export type HostMessage =
+  | { op: 'add'; h: number; t: number }
+  | { op: 'remove'; h: number }
+  | { op: 'connect'; a: number; o: number; b: number; i: number }
+  | { op: 'disconnect'; a: number; o: number; b: number; i: number }
+  | { op: 'param'; h: number; p: number; v: number; imm: boolean }
+  | { op: 'cmd'; h: number; c: number; v: number }
+  | { op: 'buffer'; h: number; l: Float32Array; r: Float32Array }
+
+/** Player commands (match CMD_* in the Rust registry). */
+export const CMD_PLAY = 1
+export const CMD_RESTART = 2
+
+/** The C ABI exported by the engine (engine/src/ffi.rs). */
+export interface EngineExports {
+  memory: WebAssembly.Memory
+  loam_new(sampleRate: number): number
+  loam_input_ptr(e: number): number
+  loam_output_ptr(e: number): number
+  loam_process(e: number, frames: number): void
+  loam_add_node(e: number, h: number, t: number): number
+  loam_remove_node(e: number, h: number): void
+  loam_connect(e: number, a: number, o: number, b: number, i: number): number
+  loam_disconnect(e: number, a: number, o: number, b: number, i: number): void
+  loam_set_param(e: number, h: number, p: number, v: number, imm: number): void
+  loam_command(e: number, h: number, c: number, v: number): void
+  loam_buffer_alloc(e: number, h: number, frames: number): number
+  loam_buffer_commit(e: number, h: number): void
+  loam_describe_ptr(): number
+  loam_describe_len(): number
+}
+
+export interface ModuleDescription { type: string; inputs: number; outputs: number; params: string[] }

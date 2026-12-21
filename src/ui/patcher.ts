@@ -4,7 +4,7 @@
 import type { Connection, Patch, PatchEvent, PatchNode } from '../model/patch'
 import { spec } from '../model/specs'
 import { formatParam, fromNorm, toNorm, type ParamSpec } from '../model/params'
-import type { Engine } from '../engine/engine'
+import type { AudioEngine } from '../engine/types'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 type Point = { x: number; y: number }
@@ -26,7 +26,7 @@ export class Patcher {
   private controls = new Map<string, ParamControl>() // key: `${nodeId}:${param}`
   private cables = new Map<string, SVGPathElement>()
 
-  constructor(private root: HTMLElement, private patch: Patch, private engine: Engine) {
+  constructor(private root: HTMLElement, private patch: Patch, private engine: AudioEngine) {
     root.innerHTML = `<div class="canvas"><svg class="cables"></svg><div class="nodes"></div></div>`
     this.canvas = root.querySelector('.canvas')!
     this.svg = root.querySelector('.cables')!

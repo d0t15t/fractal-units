@@ -3,9 +3,11 @@
 
 import type { Connection, Patch, PatchEvent, PatchNode } from '../model/patch'
 import { FACTORIES, type ModuleInstance } from './factories'
+import type { AudioEngine } from './types'
 import granulatorUrl from './worklets/granulator.ts?worker&url'
 
-export class Engine {
+export class WebAudioEngine implements AudioEngine {
+  readonly name = 'web audio'
   ctx: AudioContext | null = null
   private instances = new Map<string, ModuleInstance>()
 

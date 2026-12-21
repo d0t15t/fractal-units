@@ -2,7 +2,9 @@ import './style.css'
 import { Patch, type PatchDoc } from './model/patch'
 import { SPECS } from './model/specs'
 import { buildDefaultPatch } from './model/defaultPatch'
-import { Engine } from './engine/engine'
+import type { AudioEngine } from './engine/types'
+import { WasmEngine } from './engine/wasmEngine'
+import { WebAudioEngine } from './engine/webAudioEngine'
 import { Patcher } from './ui/patcher'
 import { MorphPad } from './ui/morph'
 
@@ -10,11 +12,23 @@ const STORAGE_KEY = 'loam.patch'
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!
 
 const patch = new Patch()
-const engine = new Engine(patch)
+// The Rust engine is the default; ?engine=webaudio runs the original Web Audio one for comparison.
+const engine: AudioEngine =
+  new URLSearchParams(location.search).get('engine') === 'webaudio' ? new WebAudioEngine(patch) : new WasmEngine(patch)
+
+// Handy from the browser console while developing: loam.patch.doc, loam.engine, …
+if (import.meta.env.DEV) Object.assign(window, { loam: { patch, engine } })
 
 $('#start').addEventListener('click', async () => {
   $('#start').textContent = 'starting…'
-  await engine.start()
+  try {
+    await engine.start()
+  } catch (err) {
+    console.error(err)
+    $('#start').textContent = 'Start audio'
+    $('#start-error').textContent = `The ${engine.name} engine failed to start: ${(err as Error).message}`
+    return
+  }
   $('#start-overlay').remove()
   boot()
 })
@@ -70,7 +84,7 @@ function boot() {
 
   const power = $<HTMLButtonElement>('#power')
   const showPower = () => {
-    power.textContent = engine.running ? 'audio on' : 'audio off'
+    power.textContent = `${engine.name} · ${engine.running ? 'audio on' : 'audio off'}`
     power.classList.toggle('off', !engine.running)
   }
   power.onclick = async () => {

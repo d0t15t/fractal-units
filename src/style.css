@@ -82,3 +82,4 @@ input[type='range'] { accent-color: var(--cat, var(--accent)); height: 14px; }
 #start-overlay p { color: var(--muted); }
 #start-overlay .small { font-size: 11px; }
 #start { font-size: 15px; padding: 10px 22px; border-color: var(--accent); }
+#start-overlay .error { color: #e2a59c; max-width: 520px; white-space: pre-wrap; font-size: 11px; }
