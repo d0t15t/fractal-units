@@ -1,0 +1,99 @@
+// What each module type looks like from the outside: ports and parameters.
+// Pure data — the audio implementation lives in src/engine/factories.ts, keyed
+// by the same `type`. Keeping these apart lets the engine be swapped (e.g. for
+// a Rust/WASM one) without touching the model or UI.
+
+import type { ParamSpec } from './params'
+
+export interface ModuleSpec {
+  type: string
+  label: string
+  category: 'source' | 'process' | 'utility'
+  inputs: string[]
+  outputs: string[]
+  params: ParamSpec[]
+}
+
+const onOff = ['off', 'on']
+
+export const SPECS: ModuleSpec[] = [
+  {
+    type: 'tone', label: 'Tone', category: 'source', inputs: [], outputs: ['out'],
+    params: [
+      { name: 'wave', label: 'wave', min: 0, max: 3, default: 2, options: ['sine', 'triangle', 'sawtooth', 'square'] },
+      { name: 'freq', label: 'freq', min: 20, max: 5000, default: 110, curve: 'exp', unit: 'Hz' },
+      { name: 'gain', label: 'gain', min: 0, max: 1, default: 0.2 },
+    ],
+  },
+  {
+    type: 'input', label: 'Live Input', category: 'source', inputs: [], outputs: ['out'],
+    params: [{ name: 'gain', label: 'gain', min: 0, max: 4, default: 1 }],
+  },
+  {
+    type: 'player', label: 'Looper', category: 'source', inputs: [], outputs: ['out'],
+    params: [
+      { name: 'rate', label: 'rate', min: 0.25, max: 4, default: 1, curve: 'exp', unit: '×' },
+      { name: 'gain', label: 'gain', min: 0, max: 1.5, default: 0.8 },
+    ],
+  },
+  {
+    type: 'granulator', label: 'Granulator', category: 'process', inputs: ['in'], outputs: ['out'],
+    params: [
+      { name: 'size', label: 'grain size', min: 5, max: 1000, default: 80, curve: 'exp', unit: 'ms' },
+      { name: 'density', label: 'density', min: 0.5, max: 200, default: 20, curve: 'exp', unit: '/s' },
+      { name: 'position', label: 'position', min: 0.01, max: 4, default: 0.1, curve: 'exp', unit: 's' },
+      { name: 'spread', label: 'spread', min: 0, max: 4, default: 0.3, unit: 's' },
+      { name: 'pitch', label: 'pitch', min: -24, max: 24, default: 0, unit: 'st' },
+      { name: 'jitter', label: 'pitch jitter', min: 0, max: 12, default: 0, unit: 'st' },
+      { name: 'width', label: 'stereo width', min: 0, max: 1, default: 0.8 },
+      { name: 'freeze', label: 'freeze', min: 0, max: 1, default: 0, options: onOff },
+      { name: 'mix', label: 'mix', min: 0, max: 1, default: 1 },
+    ],
+  },
+  {
+    type: 'delay', label: 'Feedback Delay', category: 'process', inputs: ['in'], outputs: ['out'],
+    params: [
+      { name: 'time', label: 'time', min: 0.01, max: 2, default: 0.3, curve: 'exp', unit: 's' },
+      { name: 'feedback', label: 'feedback', min: 0, max: 0.97, default: 0.5 },
+      { name: 'tone', label: 'tone', min: 200, max: 16000, default: 6000, curve: 'exp', unit: 'Hz' },
+      { name: 'mix', label: 'mix', min: 0, max: 1, default: 0.4 },
+    ],
+  },
+  {
+    type: 'filter', label: 'Filter', category: 'process', inputs: ['in'], outputs: ['out'],
+    params: [
+      { name: 'mode', label: 'mode', min: 0, max: 3, default: 0, options: ['lowpass', 'highpass', 'bandpass', 'notch'] },
+      { name: 'cutoff', label: 'cutoff', min: 20, max: 18000, default: 1200, curve: 'exp', unit: 'Hz' },
+      { name: 'q', label: 'resonance', min: 0.1, max: 30, default: 1, curve: 'exp' },
+    ],
+  },
+  {
+    type: 'ringmod', label: 'Ring Mod', category: 'process', inputs: ['in'], outputs: ['out'],
+    params: [
+      { name: 'freq', label: 'freq', min: 1, max: 4000, default: 220, curve: 'exp', unit: 'Hz' },
+      { name: 'mix', label: 'mix', min: 0, max: 1, default: 1 },
+    ],
+  },
+  {
+    type: 'mixer', label: 'Mixer', category: 'utility', inputs: ['1', '2', '3', '4'], outputs: ['out'],
+    params: [
+      { name: 'g1', label: 'in 1', min: 0, max: 1.5, default: 0.8 },
+      { name: 'g2', label: 'in 2', min: 0, max: 1.5, default: 0.8 },
+      { name: 'g3', label: 'in 3', min: 0, max: 1.5, default: 0.8 },
+      { name: 'g4', label: 'in 4', min: 0, max: 1.5, default: 0.8 },
+      { name: 'master', label: 'master', min: 0, max: 1.5, default: 1 },
+    ],
+  },
+  {
+    type: 'output', label: 'Output', category: 'utility', inputs: ['in'], outputs: [],
+    params: [{ name: 'volume', label: 'volume', min: 0, max: 1, default: 0.7 }],
+  },
+]
+
+const BY_TYPE = new Map(SPECS.map((s) => [s.type, s]))
+
+export function spec(type: string): ModuleSpec {
+  const s = BY_TYPE.get(type)
+  if (!s) throw new Error(`Unknown module type: ${type}`)
+  return s
+}

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>loam</title>
+  </head>
+  <body>
+    <header id="toolbar">
+      <span class="logo">loam</span>
+      <select id="add" aria-label="Add module"><option value="">+ add module</option></select>
+      <span class="sep"></span>
+      <button id="new">New</button>
+      <button id="open">Open…</button>
+      <button id="save">Save</button>
+      <button id="reset">Starter patch</button>
+      <input id="open-file" type="file" accept=".json,application/json" hidden />
+      <span class="spacer"></span>
+      <button id="power" class="power">audio on</button>
+    </header>
+
+    <main>
+      <div id="patcher"></div>
+      <aside id="side">
+        <h2>Morph surface</h2>
+        <canvas id="morph"></canvas>
+        <button id="capture">Capture preset at cursor</button>
+        <ul class="hints">
+          <li><b>Drag</b> the empty surface to move the cursor and blend presets.</li>
+          <li><b>Capture</b> saves the current settings at the cursor, overwriting a preset that's already there.</li>
+          <li><b>Drag</b> a numbered point to move it. <b>Alt-click</b> deletes it.</li>
+          <li>On the canvas, drag from an <b>output</b> dot to an <b>input</b> dot. Click a cable to remove it.</li>
+        </ul>
+      </aside>
+    </main>
+
+    <div id="start-overlay">
+      <div>
+        <h1>loam</h1>
+        <p>a modular patcher for granular and feedback sound</p>
+        <button id="start">Start audio</button>
+        <p class="small">Turn your volume down first. Feedback patches get loud.</p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

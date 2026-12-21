@@ -1,0 +1,219 @@
+// The patch canvas: draggable module boxes, cables drawn in SVG.
+// Drag from an output dot to an input dot to connect; click a cable to remove it.
+
+import type { Connection, Patch, PatchEvent, PatchNode } from '../model/patch'
+import { spec } from '../model/specs'
+import { formatParam, fromNorm, toNorm, type ParamSpec } from '../model/params'
+import type { Engine } from '../engine/engine'
+
+const SVG_NS = 'http://www.w3.org/2000/svg'
+type Point = { x: number; y: number }
+
+function cablePath(a: Point, b: Point): string {
+  const dx = Math.max(40, Math.abs(b.x - a.x) / 2)
+  return `M${a.x},${a.y} C${a.x + dx},${a.y} ${b.x - dx},${b.y} ${b.x},${b.y}`
+}
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
+
+interface ParamControl { spec: ParamSpec; input: HTMLInputElement | HTMLSelectElement; value: HTMLElement }
+
+export class Patcher {
+  private canvas: HTMLElement
+  private svg: SVGSVGElement
+  private layer: HTMLElement
+  private nodeEls = new Map<string, HTMLElement>()
+  private controls = new Map<string, ParamControl>() // key: `${nodeId}:${param}`
+  private cables = new Map<string, SVGPathElement>()
+
+  constructor(private root: HTMLElement, private patch: Patch, private engine: Engine) {
+    root.innerHTML = `<div class="canvas"><svg class="cables"></svg><div class="nodes"></div></div>`
+    this.canvas = root.querySelector('.canvas')!
+    this.svg = root.querySelector('.cables')!
+    this.layer = root.querySelector('.nodes')!
+    patch.on((e) => this.handle(e))
+  }
+
+  /** A sensible spot for a newly added module: the middle of what's visible. */
+  visibleCenter(): Point {
+    const r = this.root
+    return {
+      x: Math.round(r.scrollLeft + r.clientWidth / 2 - 100 + (Math.random() - 0.5) * 80),
+      y: Math.round(r.scrollTop + r.clientHeight / 3 + (Math.random() - 0.5) * 80),
+    }
+  }
+
+  private handle(e: PatchEvent) {
+    switch (e.kind) {
+      case 'nodeAdded':
+        this.renderNode(e.node)
+        break
+      case 'nodeRemoved':
+        this.nodeEls.get(e.id)?.remove()
+        this.nodeEls.delete(e.id)
+        for (const k of [...this.controls.keys()]) if (k.startsWith(e.id + ':')) this.controls.delete(k)
+        break
+      case 'nodeMoved': {
+        const n = this.patch.getNode(e.id)
+        const el = this.nodeEls.get(e.id)
+        if (n && el) {
+          el.style.left = `${n.x}px`
+          el.style.top = `${n.y}px`
+        }
+        this.redrawCables(e.id)
+        break
+      }
+      case 'connected':
+        this.addCable(e.conn)
+        break
+      case 'disconnected':
+        this.cables.get(e.conn.id)?.remove()
+        this.cables.delete(e.conn.id)
+        break
+      case 'param': {
+        const c = this.controls.get(`${e.id}:${e.name}`)
+        if (!c) break
+        c.input.value = String(c.spec.options ? e.value : toNorm(c.spec, e.value))
+        c.value.textContent = formatParam(c.spec, e.value)
+        break
+      }
+    }
+  }
+
+  // ── nodes ──────────────────────────────────────────────────────────────
+
+  private renderNode(node: PatchNode) {
+    const s = spec(node.type)
+    const el = document.createElement('div')
+    el.className = 'node'
+    el.dataset.cat = s.category
+    el.style.left = `${node.x}px`
+    el.style.top = `${node.y}px`
+    const port = (dir: 'in' | 'out', name: string, i: number) =>
+      `<div class="port ${dir}" data-node="${node.id}" data-index="${i}"><span class="dot"></span><span class="pname">${esc(name)}</span></div>`
+    el.innerHTML = `
+      <header class="head"><span class="title">${esc(s.label)}</span><button class="remove" title="Remove module">×</button></header>
+      <div class="ports">
+        <div class="col">${s.inputs.map((n, i) => port('in', n, i)).join('')}</div>
+        <div class="col right">${s.outputs.map((n, i) => port('out', n, i)).join('')}</div>
+      </div>
+      <div class="params"></div>
+      <div class="extra"></div>`
+
+    const params = el.querySelector<HTMLElement>('.params')!
+    for (const p of s.params) params.append(this.renderParam(node, p))
+
+    el.querySelector<HTMLButtonElement>('.remove')!.onclick = () => this.patch.removeNode(node.id)
+    this.makeDraggable(node, el.querySelector('.head')!)
+    for (const out of el.querySelectorAll<HTMLElement>('.port.out')) this.makeCableSource(node.id, out)
+
+    this.layer.append(el)
+    this.nodeEls.set(node.id, el)
+    this.engine.mountUI(node.id, el.querySelector('.extra')!)
+  }
+
+  private renderParam(node: PatchNode, p: ParamSpec): HTMLElement {
+    const row = document.createElement('label')
+    row.className = 'param'
+    row.innerHTML = `<span class="plabel">${esc(p.label)}</span><span class="pvalue"></span>`
+    const value = row.querySelector<HTMLElement>('.pvalue')!
+    const v = node.params[p.name]
+    value.textContent = formatParam(p, v)
+
+    let input: HTMLInputElement | HTMLSelectElement
+    if (p.options) {
+      const sel = document.createElement('select')
+      p.options.forEach((o, i) => sel.add(new Option(o, String(i))))
+      sel.value = String(v)
+      sel.onchange = () => this.patch.setParam(node.id, p.name, Number(sel.value))
+      input = sel
+    } else {
+      const range = document.createElement('input')
+      range.type = 'range'
+      range.min = '0'
+      range.max = '1'
+      range.step = '0.001'
+      range.value = String(toNorm(p, v))
+      range.oninput = () => this.patch.setParam(node.id, p.name, fromNorm(p, Number(range.value)))
+      range.ondblclick = () => this.patch.setParam(node.id, p.name, p.default)
+      range.title = 'Double-click to reset'
+      input = range
+    }
+    row.append(input)
+    this.controls.set(`${node.id}:${p.name}`, { spec: p, input, value })
+    return row
+  }
+
+  private makeDraggable(node: PatchNode, handle: HTMLElement) {
+    handle.addEventListener('pointerdown', (ev) => {
+      if ((ev.target as HTMLElement).closest('button')) return
+      ev.preventDefault()
+      const start = { x: ev.clientX, y: ev.clientY, nx: node.x, ny: node.y }
+      handle.setPointerCapture(ev.pointerId)
+      const move = (m: PointerEvent) =>
+        this.patch.moveNode(node.id, Math.max(0, start.nx + m.clientX - start.x), Math.max(0, start.ny + m.clientY - start.y))
+      const up = () => {
+        handle.removeEventListener('pointermove', move)
+        handle.removeEventListener('pointerup', up)
+      }
+      handle.addEventListener('pointermove', move)
+      handle.addEventListener('pointerup', up)
+    })
+  }
+
+  // ── cables ─────────────────────────────────────────────────────────────
+
+  private toCanvas(clientX: number, clientY: number): Point {
+    const r = this.canvas.getBoundingClientRect()
+    return { x: clientX - r.left, y: clientY - r.top }
+  }
+
+  private portCenter(nodeId: string, dir: 'in' | 'out', index: number): Point | null {
+    const dot = this.nodeEls.get(nodeId)?.querySelector(`.port.${dir}[data-index="${index}"] .dot`)
+    if (!dot) return null
+    const r = dot.getBoundingClientRect()
+    return this.toCanvas(r.left + r.width / 2, r.top + r.height / 2)
+  }
+
+  private makeCableSource(nodeId: string, portEl: HTMLElement) {
+    portEl.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault()
+      ev.stopPropagation()
+      const index = Number(portEl.dataset.index)
+      const start = this.portCenter(nodeId, 'out', index)
+      if (!start) return
+      const draft = document.createElementNS(SVG_NS, 'path')
+      draft.classList.add('cable', 'draft')
+      this.svg.append(draft)
+      const move = (m: PointerEvent) => draft.setAttribute('d', cablePath(start, this.toCanvas(m.clientX, m.clientY)))
+      const up = (u: PointerEvent) => {
+        window.removeEventListener('pointermove', move)
+        draft.remove()
+        const target = document.elementFromPoint(u.clientX, u.clientY)?.closest<HTMLElement>('.port.in')
+        if (target) this.patch.connect(nodeId, index, target.dataset.node!, Number(target.dataset.index))
+      }
+      window.addEventListener('pointermove', move)
+      window.addEventListener('pointerup', up, { once: true })
+    })
+  }
+
+  private addCable(conn: Connection) {
+    const path = document.createElementNS(SVG_NS, 'path')
+    path.classList.add('cable')
+    path.addEventListener('click', () => this.patch.disconnect(conn.id))
+    path.appendChild(document.createElementNS(SVG_NS, 'title')).textContent = 'Click to disconnect'
+    this.svg.append(path)
+    this.cables.set(conn.id, path)
+    this.drawCable(conn)
+  }
+
+  private drawCable(conn: Connection) {
+    const a = this.portCenter(conn.from, 'out', conn.out)
+    const b = this.portCenter(conn.to, 'in', conn.in)
+    if (a && b) this.cables.get(conn.id)?.setAttribute('d', cablePath(a, b))
+  }
+
+  private redrawCables(nodeId: string) {
+    for (const c of this.patch.doc.connections) if (c.from === nodeId || c.to === nodeId) this.drawCable(c)
+  }
+}
