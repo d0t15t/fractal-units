@@ -110,4 +110,4 @@ class GranulatorProcessor extends AudioWorkletProcessor {
   }
 }
 
-registerProcessor('loam-granulator', GranulatorProcessor)
+registerProcessor('granulator-processor', GranulatorProcessor)

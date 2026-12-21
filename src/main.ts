@@ -8,7 +8,8 @@ import { WebAudioEngine } from './engine/webAudioEngine'
 import { Patcher } from './ui/patcher'
 import { MorphPad } from './ui/morph'
 
-const STORAGE_KEY = 'loam.patch'
+const STORAGE_KEY = 'fractal-units.patch'
+const OLD_STORAGE_KEY = 'loam.patch' // before the rename; read once, then dropped
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!
 
 const patch = new Patch()
@@ -16,8 +17,8 @@ const patch = new Patch()
 const engine: AudioEngine =
   new URLSearchParams(location.search).get('engine') === 'webaudio' ? new WebAudioEngine(patch) : new WasmEngine(patch)
 
-// Handy from the browser console while developing: loam.patch.doc, loam.engine, …
-if (import.meta.env.DEV) Object.assign(window, { loam: { patch, engine } })
+// Handy from the browser console while developing: app.patch.doc, app.engine, …
+if (import.meta.env.DEV) Object.assign(window, { app: { patch, engine } })
 
 $('#start').addEventListener('click', async () => {
   $('#start').textContent = 'starting…'
@@ -65,7 +66,7 @@ function boot() {
     const blob = new Blob([JSON.stringify(patch.serialize(), null, 2)], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = 'patch.loam.json'
+    a.download = 'patch.fractal-units.json'
     a.click()
     URL.revokeObjectURL(a.href)
   }
@@ -94,6 +95,11 @@ function boot() {
   showPower()
 
   // Restore the last session, or start with the demo.
+  const old = localStorage.getItem(OLD_STORAGE_KEY)
+  if (old !== null) {
+    if (localStorage.getItem(STORAGE_KEY) === null) localStorage.setItem(STORAGE_KEY, old)
+    localStorage.removeItem(OLD_STORAGE_KEY)
+  }
   const saved = localStorage.getItem(STORAGE_KEY)
   try {
     if (saved) patch.load(JSON.parse(saved))

@@ -18,20 +18,20 @@ export const CMD_RESTART = 2
 /** The C ABI exported by the engine (engine/src/ffi.rs). */
 export interface EngineExports {
   memory: WebAssembly.Memory
-  loam_new(sampleRate: number): number
-  loam_input_ptr(e: number): number
-  loam_output_ptr(e: number): number
-  loam_process(e: number, frames: number): void
-  loam_add_node(e: number, h: number, t: number): number
-  loam_remove_node(e: number, h: number): void
-  loam_connect(e: number, a: number, o: number, b: number, i: number): number
-  loam_disconnect(e: number, a: number, o: number, b: number, i: number): void
-  loam_set_param(e: number, h: number, p: number, v: number, imm: number): void
-  loam_command(e: number, h: number, c: number, v: number): void
-  loam_buffer_alloc(e: number, h: number, frames: number): number
-  loam_buffer_commit(e: number, h: number): void
-  loam_describe_ptr(): number
-  loam_describe_len(): number
+  engine_new(sampleRate: number): number
+  engine_input_ptr(e: number): number
+  engine_output_ptr(e: number): number
+  engine_process(e: number, frames: number): void
+  engine_add_node(e: number, h: number, t: number): number
+  engine_remove_node(e: number, h: number): void
+  engine_connect(e: number, a: number, o: number, b: number, i: number): number
+  engine_disconnect(e: number, a: number, o: number, b: number, i: number): void
+  engine_set_param(e: number, h: number, p: number, v: number, imm: number): void
+  engine_command(e: number, h: number, c: number, v: number): void
+  engine_buffer_alloc(e: number, h: number, frames: number): number
+  engine_buffer_commit(e: number, h: number): void
+  engine_describe_ptr(): number
+  engine_describe_len(): number
 }
 
 export interface ModuleDescription { type: string; inputs: number; outputs: number; params: string[] }

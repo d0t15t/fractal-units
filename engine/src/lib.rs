@@ -1,4 +1,4 @@
-//! loam's audio engine: a graph of modules processed in fixed blocks.
+//! The Fractal Units audio engine: a graph of modules processed in fixed blocks.
 //!
 //! It is host-agnostic. In the browser it is compiled to WebAssembly and
 //! driven from an AudioWorklet through the C ABI in [`ffi`]; a native host

@@ -7,7 +7,7 @@ import { SPECS, spec } from '../model/specs'
 import type { AudioEngine } from './types'
 import { CMD_PLAY, type EngineExports, type HostMessage, type ModuleDescription } from './protocol'
 import hostUrl from './worklets/wasm-host.ts?worker&url'
-import wasmUrl from './wasm/loam_engine.wasm?url'
+import wasmUrl from './wasm/fractal_units_engine.wasm?url'
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '') {
   const e = document.createElement(tag)
@@ -44,13 +44,13 @@ export class WasmEngine implements AudioEngine {
     await this.checkRegistry(bytes)
     const ctx = new AudioContext({ latencyHint: 'interactive' })
     await ctx.audioWorklet.addModule(hostUrl)
-    const node = new AudioWorkletNode(ctx, 'loam-host', {
+    const node = new AudioWorkletNode(ctx, 'engine-host', {
       numberOfInputs: 1,
       numberOfOutputs: 1,
       outputChannelCount: [2],
       processorOptions: { wasm: bytes },
     })
-    node.port.onmessage = (ev) => ev.data?.error && console.error('[loam engine]', ev.data.error)
+    node.port.onmessage = (ev) => ev.data?.error && console.error('[engine]', ev.data.error)
     node.connect(ctx.destination)
     this.ctx = ctx
     this.node = node
@@ -70,8 +70,8 @@ export class WasmEngine implements AudioEngine {
     const { instance } = await WebAssembly.instantiate(bytes, {})
     const x = instance.exports as unknown as EngineExports
     // Call first, then read memory: building the string can grow (and so detach) memory.buffer.
-    const ptr = x.loam_describe_ptr()
-    const len = x.loam_describe_len()
+    const ptr = x.engine_describe_ptr()
+    const len = x.engine_describe_len()
     const json = new TextDecoder().decode(new Uint8Array(x.memory.buffer, ptr, len))
     const described: ModuleDescription[] = JSON.parse(json)
     described.forEach((d, i) => this.typeIndex.set(d.type, i))

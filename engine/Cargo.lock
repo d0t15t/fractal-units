@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "loam-engine"
+name = "fractal-units-engine"
 version = "0.1.0"

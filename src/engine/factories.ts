@@ -155,7 +155,7 @@ export const FACTORIES: Record<string, Factory> = {
   },
 
   granulator(ctx) {
-    const node = new AudioWorkletNode(ctx, 'loam-granulator', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] })
+    const node = new AudioWorkletNode(ctx, 'granulator-processor', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] })
     return {
       inputs: [node],
       outputs: [node],

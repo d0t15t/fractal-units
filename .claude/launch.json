@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "loam-dev",
+      "name": "fractal-units-dev",
       "runtimeExecutable": "npx",
       "runtimeArgs": ["vite", "--port", "5173", "--strictPort", "--host", "127.0.0.1"],
       "port": 5173,

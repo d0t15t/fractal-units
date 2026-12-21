@@ -1,5 +1,5 @@
 // Runs the Rust engine on the audio thread. Each render quantum it copies the
-// node's input into wasm memory, calls loam_process, and copies the result out.
+// node's input into wasm memory, calls engine_process, and copies the result out.
 // Commands from the main thread are applied between quanta (onmessage runs on
 // this same thread), so no locking is needed.
 
@@ -7,7 +7,7 @@ import type { EngineExports, HostMessage } from '../protocol'
 
 const BLOCK = 128
 
-class LoamHost extends AudioWorkletProcessor {
+class EngineHost extends AudioWorkletProcessor {
   private x: EngineExports
   private e: number
   private mem: ArrayBuffer | null = null
@@ -18,7 +18,7 @@ class LoamHost extends AudioWorkletProcessor {
     super()
     const module = new WebAssembly.Module(options!.processorOptions!.wasm)
     this.x = new WebAssembly.Instance(module, {}).exports as unknown as EngineExports
-    this.e = this.x.loam_new(sampleRate)
+    this.e = this.x.engine_new(sampleRate)
     this.port.onmessage = (ev: MessageEvent<HostMessage>) => this.apply(ev.data)
   }
 
@@ -27,39 +27,39 @@ class LoamHost extends AudioWorkletProcessor {
     const buf = this.x.memory.buffer
     if (this.mem === buf) return
     this.mem = buf
-    this.inView = new Float32Array(buf, this.x.loam_input_ptr(this.e), BLOCK * 2)
-    this.outView = new Float32Array(buf, this.x.loam_output_ptr(this.e), BLOCK * 2)
+    this.inView = new Float32Array(buf, this.x.engine_input_ptr(this.e), BLOCK * 2)
+    this.outView = new Float32Array(buf, this.x.engine_output_ptr(this.e), BLOCK * 2)
   }
 
   private apply(m: HostMessage) {
     const { x, e } = this
     switch (m.op) {
       case 'add':
-        if (!x.loam_add_node(e, m.h, m.t)) this.port.postMessage({ error: `engine rejected module type ${m.t}` })
+        if (!x.engine_add_node(e, m.h, m.t)) this.port.postMessage({ error: `engine rejected module type ${m.t}` })
         break
       case 'remove':
-        x.loam_remove_node(e, m.h)
+        x.engine_remove_node(e, m.h)
         break
       case 'connect':
-        x.loam_connect(e, m.a, m.o, m.b, m.i)
+        x.engine_connect(e, m.a, m.o, m.b, m.i)
         break
       case 'disconnect':
-        x.loam_disconnect(e, m.a, m.o, m.b, m.i)
+        x.engine_disconnect(e, m.a, m.o, m.b, m.i)
         break
       case 'param':
-        x.loam_set_param(e, m.h, m.p, m.v, m.imm ? 1 : 0)
+        x.engine_set_param(e, m.h, m.p, m.v, m.imm ? 1 : 0)
         break
       case 'cmd':
-        x.loam_command(e, m.h, m.c, m.v)
+        x.engine_command(e, m.h, m.c, m.v)
         break
       case 'buffer': {
         const frames = m.l.length
-        const ptr = x.loam_buffer_alloc(e, m.h, frames)
+        const ptr = x.engine_buffer_alloc(e, m.h, frames)
         if (!ptr) break
         const dst = new Float32Array(x.memory.buffer, ptr, frames * 2)
         dst.set(m.l, 0)
         dst.set(m.r, frames)
-        x.loam_buffer_commit(e, m.h)
+        x.engine_buffer_commit(e, m.h)
         break
       }
     }
@@ -76,7 +76,7 @@ class LoamHost extends AudioWorkletProcessor {
     } else {
       this.inView.fill(0)
     }
-    this.x.loam_process(this.e, frames)
+    this.x.engine_process(this.e, frames)
     this.views() // processing can allocate (e.g. after a topology change)
     out[0].set(this.outView.subarray(0, frames))
     out[1]?.set(this.outView.subarray(BLOCK, BLOCK + frames))
@@ -84,4 +84,4 @@ class LoamHost extends AudioWorkletProcessor {
   }
 }
 
-registerProcessor('loam-host', LoamHost)
+registerProcessor('engine-host', EngineHost)
