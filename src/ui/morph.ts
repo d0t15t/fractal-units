@@ -24,11 +24,31 @@ export class MorphPad {
   /** A recorded path to draw faintly under everything, flat x,y pairs. */
   trail: number[] = []
 
-  constructor(private canvas: HTMLCanvasElement, private patch: Patch) {
+  private observer: ResizeObserver
+  private unsubscribe: () => void
+
+  /** `surface`: the id of an extra surface to play; left out, the main one. */
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private patch: Patch,
+    readonly surface?: string,
+  ) {
     this.g = canvas.getContext('2d')!
-    new ResizeObserver(() => this.resize()).observe(canvas)
-    patch.on((e) => e.kind === 'presets' && this.draw())
+    this.observer = new ResizeObserver(() => this.resize())
+    this.observer.observe(canvas)
+    this.unsubscribe = patch.on((e) => (e.kind === 'presets' || e.kind === 'surfaces') && this.draw())
     this.bind()
+  }
+
+  /** Stop listening (the surface was removed). */
+  dispose() {
+    this.observer.disconnect()
+    this.unsubscribe()
+  }
+
+  /** This surface's presets and cursor. */
+  private get pad() {
+    return this.patch.pad(this.surface)
   }
 
   private resize() {
@@ -48,13 +68,13 @@ export class MorphPad {
   private hit(ev: PointerEvent | MouseEvent): Preset | undefined {
     const p = this.norm(ev)
     // Topmost (last drawn) first.
-    return [...this.patch.doc.presets].reverse().find((pr) => Math.hypot(pr.x - p.x, pr.y - p.y) * this.size <= HIT)
+    return [...this.pad.presets].reverse().find((pr) => Math.hypot(pr.x - p.x, pr.y - p.y) * this.size <= HIT)
   }
 
   /** The preset whose gravity ring is under the pointer, if any. */
   private hitRing(ev: PointerEvent | MouseEvent): Preset | undefined {
     const p = this.norm(ev)
-    return [...this.patch.doc.presets].reverse().find((pr) => {
+    return [...this.pad.presets].reverse().find((pr) => {
       const d = Math.hypot(pr.x - p.x, pr.y - p.y) * this.size
       return d > HIT && Math.abs(d - ringRadius(pr.gravity)) <= RING_BAND
     })
@@ -78,7 +98,10 @@ export class MorphPad {
     let primary: number | null = null
     const applyFingers = () => {
       const pts = [...fingers.values()]
-      if (pts.length) this.patch.setTouches(pts)
+      if (!pts.length) return
+      // Several fingers blend on the main surface; an extra one follows the first finger.
+      if (this.surface) this.patch.setCursor(pts[0].x, pts[0].y, this.surface)
+      else this.patch.setTouches(pts)
     }
 
     this.canvas.addEventListener('pointerdown', (ev) => {
@@ -113,7 +136,7 @@ export class MorphPad {
       }
       const p = this.norm(ev)
       if (drag.ring) {
-        const pr = this.patch.doc.presets.find((x) => x.id === drag.ring)
+        const pr = this.pad.presets.find((x) => x.id === drag.ring)
         if (pr) this.patch.setPresetGravity(pr.id, gravityAt(this.distance(pr, ev)))
       } else if (drag.preset) this.patch.movePreset(drag.preset, p.x, p.y)
       else {
@@ -147,7 +170,7 @@ export class MorphPad {
     this.canvas.addEventListener(
       'wheel',
       (ev) => {
-        const pr = this.patch.doc.presets.find((x) => this.distance(x, ev) <= ringRadius(x.gravity) + RING_BAND)
+        const pr = this.pad.presets.find((x) => this.distance(x, ev) <= ringRadius(x.gravity) + RING_BAND)
         if (!pr) return
         ev.preventDefault()
         this.patch.setPresetGravity(pr.id, (pr.gravity ?? 1) * Math.exp(-ev.deltaY * 0.002))
@@ -158,8 +181,6 @@ export class MorphPad {
       const pr = this.hitRing(ev)
       if (pr) this.patch.setPresetGravity(pr.id, 1)
     })
-    this.canvas.addEventListener('pointerup', end)
-    this.canvas.addEventListener('pointercancel', end)
   }
 
   draw() {
@@ -199,8 +220,8 @@ export class MorphPad {
       g.globalAlpha = 1
     }
 
-    const { presets, cursor } = this.patch.doc
-    const weights = this.patch.presetWeights()
+    const { presets, cursor } = this.pad
+    const weights = this.patch.presetWeights(this.surface)
     presets.forEach((p, i) => {
       const x = p.x * s
       const y = p.y * s
@@ -251,7 +272,7 @@ export class MorphPad {
     })
 
     // Several fingers: a small ring under each, and the cursor at their centre.
-    const touches = this.patch.touches
+    const touches = this.surface ? [] : this.patch.touches
     if (touches.length > 1) {
       g.strokeStyle = ink
       g.globalAlpha = 0.6

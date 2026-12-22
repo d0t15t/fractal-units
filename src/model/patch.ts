@@ -43,12 +43,23 @@ export interface Motion { points: number[]; duration: number; speed: number }
  * - orbit: as drift, and every preset pulls on it like gravity
  */
 export interface Physics { mode: 'off' | 'drift' | 'orbit'; friction: number }
-/** What a MIDI control drives: a module parameter, or one axis of the morph cursor. */
-export type MidiTarget = { node: string; param: string } | { cursor: 'x' | 'y' }
+/** What a MIDI control drives: a module parameter, or one axis of a morph cursor (`surface` unset: the main one). */
+export type MidiTarget = { node: string; param: string } | { cursor: 'x' | 'y'; surface?: string }
 /** A MIDI CC mapped to a target. `channel` is 0–15, or -1 for any channel. */
 export interface MidiMap { cc: number; channel: number; target: MidiTarget }
 /** A named snapshot of every parameter, recalled by switching or crossfading. */
 export interface Scene { id: string; name: string; values: Record<string, Record<string, number>> }
+/** A module parameter, by module id and parameter name. */
+export interface ParamRef { node: string; param: string }
+/**
+ * An extra morph surface, with its own presets and cursor, that blends only
+ * the parameters it owns. The main surface (the document's `presets` and
+ * `cursor`) blends every parameter no extra surface owns, so the two never
+ * pull the same parameter. A parameter belongs to at most one surface.
+ */
+export interface Surface { id: string; name: string; params: ParamRef[]; presets: Preset[]; cursor: { x: number; y: number } }
+/** Presets and a cursor: the main surface (the document itself) or an extra `Surface`. */
+export interface Pad { presets: Preset[]; cursor: { x: number; y: number } }
 /** A title and a few lines about what the patch does and what to try. */
 export interface PatchMeta { title: string; notes: string; /** Who made it (gallery patches). */ author?: string }
 export interface PatchDoc {
@@ -66,6 +77,8 @@ export interface PatchDoc {
   scenes?: Scene[]
   /** Seconds a scene recall takes to crossfade (0 switches at once). */
   sceneFade?: number
+  /** Extra morph surfaces, each owning some parameters. */
+  surfaces?: Surface[]
 }
 
 export type PatchEvent =
@@ -86,11 +99,13 @@ export type PatchEvent =
   | { kind: 'physics' }
   | { kind: 'midi' }
   | { kind: 'scenes' }
+  /** Extra surfaces added, removed, renamed, or given different parameters. */
+  | { kind: 'surfaces' }
 
 type Listener = (e: PatchEvent) => void
 
 export function sameTarget(a: MidiTarget, b: MidiTarget): boolean {
-  if ('cursor' in a || 'cursor' in b) return 'cursor' in a && 'cursor' in b && a.cursor === b.cursor
+  if ('cursor' in a || 'cursor' in b) return 'cursor' in a && 'cursor' in b && a.cursor === b.cursor && a.surface === b.surface
   return a.node === b.node && a.param === b.param
 }
 
@@ -147,6 +162,13 @@ export class Patch {
     this.doc.nodes = this.doc.nodes.filter((n) => n.id !== id)
     for (const p of this.doc.presets) delete p.values[id]
     for (const sc of this.scenes) delete sc.values[id]
+    if (this.surfaces.some((s) => s.params.some((r) => r.node === id) || s.presets.some((p) => p.values[id]))) {
+      for (const s of this.surfaces) {
+        s.params = s.params.filter((r) => r.node !== id)
+        for (const p of s.presets) delete p.values[id]
+      }
+      this.emit({ kind: 'surfaces' })
+    }
     this.emit({ kind: 'nodeRemoved', id })
   }
 
@@ -233,31 +255,52 @@ export class Patch {
 
   // ── morph surface ──────────────────────────────────────────────────────
 
-  /** The preset sitting under the cursor, if any. */
-  presetAtCursor(radius = 0.02): Preset | undefined {
-    const { x, y } = this.doc.cursor
-    return this.doc.presets.find((p) => Math.hypot(p.x - x, p.y - y) <= radius)
+  // Methods with a `surface` argument act on that extra surface; left out, on the main one.
+
+  get surfaces(): Surface[] {
+    return this.doc.surfaces ?? []
   }
 
-  /** Store the current parameter values at the cursor: overwrite the preset there, or create one. */
-  capturePreset(): Preset {
-    const existing = this.presetAtCursor()
-    const values = this.snapshot()
+  /** An extra surface's presets and cursor, or the main surface's (the document). */
+  pad(surface?: string): Pad {
+    return (surface && this.surfaces.find((s) => s.id === surface)) || this.doc
+  }
+
+  /** The extra surface that owns a parameter, if any. */
+  ownerOf(node: string, param: string): Surface | undefined {
+    return this.surfaces.find((s) => s.params.some((r) => r.node === node && r.param === param))
+  }
+
+  /** The preset sitting under the cursor, if any. */
+  presetAtCursor(radius = 0.02, surface?: string): Preset | undefined {
+    const pad = this.pad(surface)
+    const { x, y } = pad.cursor
+    return pad.presets.find((p) => Math.hypot(p.x - x, p.y - y) <= radius)
+  }
+
+  /**
+   * Store the current parameter values at the cursor: overwrite the preset
+   * there, or create one. An extra surface stores only the parameters it owns.
+   */
+  capturePreset(surface?: string): Preset {
+    const pad = this.pad(surface)
+    const existing = this.presetAtCursor(0.02, surface)
+    const values = this.snapshot(surface)
     if (existing) {
       existing.values = values
       this.emit({ kind: 'presets' })
       return existing
     }
-    const preset: Preset = { id: uid('p'), x: this.doc.cursor.x, y: this.doc.cursor.y, values }
-    this.doc.presets.push(preset)
+    const preset: Preset = { id: uid('p'), x: pad.cursor.x, y: pad.cursor.y, values }
+    pad.presets.push(preset)
     this.emit({ kind: 'presets' })
     return preset
   }
 
   /** Place a preset with explicit values (used to build example patches). */
-  addPreset(x: number, y: number, values: Preset['values'], label?: string): Preset {
+  addPreset(x: number, y: number, values: Preset['values'], label?: string, surface?: string): Preset {
     const preset: Preset = { id: uid('p'), x, y, values: structuredClone(values), ...(label ? { label } : {}) }
-    this.doc.presets.push(preset)
+    this.pad(surface).presets.push(preset)
     this.emit({ kind: 'presets' })
     return preset
   }
@@ -371,36 +414,98 @@ export class Patch {
     this.emit({ kind: 'midi' })
   }
 
+  /** A preset on any surface, by id, with the surface it is on (undefined: the main one). */
+  private findPreset(id: string): { preset: Preset; pad: Pad; surface?: string } | undefined {
+    const main = this.doc.presets.find((p) => p.id === id)
+    if (main) return { preset: main, pad: this.doc }
+    for (const s of this.surfaces) {
+      const preset = s.presets.find((p) => p.id === id)
+      if (preset) return { preset, pad: s, surface: s.id }
+    }
+  }
+
   movePreset(id: string, x: number, y: number) {
-    const p = this.doc.presets.find((p) => p.id === id)
-    if (!p) return
-    p.x = x
-    p.y = y
-    this.morph()
+    const f = this.findPreset(id)
+    if (!f) return
+    f.preset.x = x
+    f.preset.y = y
+    this.morph(f.surface)
     this.emit({ kind: 'presets' })
   }
 
   /** How hard a preset pulls in the blend: 1 is normal. */
   setPresetGravity(id: string, gravity: number) {
-    const p = this.doc.presets.find((p) => p.id === id)
-    if (!p || !Number.isFinite(gravity)) return
+    const f = this.findPreset(id)
+    if (!f || !Number.isFinite(gravity)) return
+    const p = f.preset
     const g = Math.min(GRAVITY_MAX, Math.max(GRAVITY_MIN, gravity))
     if (Math.abs(g - 1) < 0.02) delete p.gravity // snap back to normal near 1
     else p.gravity = Math.round(g * 100) / 100
-    this.morph()
+    this.morph(f.surface)
     this.emit({ kind: 'presets' })
   }
 
   removePreset(id: string) {
-    this.doc.presets = this.doc.presets.filter((p) => p.id !== id)
-    this.morph()
+    const f = this.findPreset(id)
+    if (!f) return
+    f.pad.presets = f.pad.presets.filter((p) => p.id !== id)
+    this.morph(f.surface)
     this.emit({ kind: 'presets' })
   }
 
-  setCursor(x: number, y: number) {
-    this.touches = []
-    this.doc.cursor = { x, y }
-    this.morph()
+  setCursor(x: number, y: number, surface?: string) {
+    const pad = this.pad(surface)
+    if (pad === this.doc) this.touches = []
+    pad.cursor = { x, y }
+    this.morph(surface)
+    this.emit({ kind: 'presets' })
+  }
+
+  // ── extra surfaces ─────────────────────────────────────────────────────
+
+  addSurface(name?: string): Surface {
+    const s: Surface = { id: uid('sf'), name: name?.trim() || `surface ${this.surfaces.length + 2}`, params: [], presets: [], cursor: { x: 0.5, y: 0.5 } }
+    this.doc.surfaces = [...this.surfaces, s]
+    this.emit({ kind: 'surfaces' })
+    return s
+  }
+
+  /** Remove an extra surface; its parameters go back to the main surface. */
+  removeSurface(id: string) {
+    if (!this.surfaces.some((s) => s.id === id)) return
+    const rest = this.surfaces.filter((s) => s.id !== id)
+    this.doc.surfaces = rest.length ? rest : undefined
+    if (this.doc.midi?.some((m) => 'cursor' in m.target && m.target.surface === id)) {
+      this.doc.midi = this.doc.midi.filter((m) => !('cursor' in m.target && m.target.surface === id))
+      this.emit({ kind: 'midi' })
+    }
+    this.emit({ kind: 'surfaces' })
+    this.emit({ kind: 'presets' })
+  }
+
+  renameSurface(id: string, name: string) {
+    const s = this.surfaces.find((s) => s.id === id)
+    if (!s || !name.trim() || s.name === name.trim()) return
+    s.name = name.trim()
+    this.emit({ kind: 'surfaces' })
+  }
+
+  /** Give a parameter to an extra surface (taking it from any other), or back to the main surface if it already has it. */
+  toggleSurfaceParam(id: string, node: string, param: string) {
+    const s = this.surfaces.find((s) => s.id === id)
+    if (!s || !this.getNode(node)) return
+    const had = s.params.some((r) => r.node === node && r.param === param)
+    for (const o of this.surfaces) o.params = o.params.filter((r) => !(r.node === node && r.param === param))
+    if (!had) s.params.push({ node, param })
+    this.emit({ kind: 'surfaces' })
+  }
+
+  /** Replace every extra surface (undo uses this) and blend each again. */
+  setSurfaces(surfaces: Surface[] | undefined) {
+    const list = structuredClone(surfaces ?? []).map((s) => ({ ...s, params: s.params.filter((r) => this.getNode(r.node)) }))
+    this.doc.surfaces = list.length ? list : undefined
+    for (const s of list) this.morph(s.id)
+    this.emit({ kind: 'surfaces' })
     this.emit({ kind: 'presets' })
   }
 
@@ -421,56 +526,69 @@ export class Patch {
   }
 
   /** Each preset's share of the current sound, for display. */
-  presetWeights(): number[] {
-    const w = this.rawWeights()
+  presetWeights(surface?: string): number[] {
+    const w = this.rawWeights(surface)
     const sum = w.reduce((a, b) => a + b, 0) || 1
     return w.map((v) => v / sum)
   }
 
-  private rawWeights(): number[] {
-    if (this.touches.length > 1) {
+  private rawWeights(surface?: string): number[] {
+    const pad = this.pad(surface)
+    // Several fingers only ever play the main surface.
+    if (pad === this.doc && this.touches.length > 1) {
       // Each finger's blend, normalised, then averaged.
-      const sum = this.doc.presets.map(() => 0)
+      const sum = pad.presets.map(() => 0)
       for (const t of this.touches) {
-        const w = this.weightsAt(t.x, t.y)
+        const w = this.weightsAt(pad.presets, t.x, t.y)
         const total = w.reduce((a, b) => a + b, 0) || 1
         w.forEach((v, i) => (sum[i] += v / total))
       }
       return sum
     }
-    return this.weightsAt(this.doc.cursor.x, this.doc.cursor.y)
+    return this.weightsAt(pad.presets, pad.cursor.x, pad.cursor.y)
   }
 
-  private weightsAt(x: number, y: number): number[] {
+  private weightsAt(presets: Preset[], x: number, y: number): number[] {
     // Inverse distance weighting, power 2, scaled by gravity. A preset right under the point wins outright.
-    return this.doc.presets.map((p) => {
+    return presets.map((p) => {
       const d2 = (p.x - x) ** 2 + (p.y - y) ** 2
       return (p.gravity ?? 1) * (d2 < 1e-8 ? 1e8 : 1 / d2)
     })
   }
 
-  private snapshot(): Preset['values'] {
+  /** Whether a surface blends this parameter: an extra one only its own, the main one all the others. */
+  private blends(surface: string | undefined, node: string, param: string): boolean {
+    const owner = this.ownerOf(node, param)
+    return surface ? owner?.id === surface : !owner
+  }
+
+  private snapshot(surface?: string): Preset['values'] {
     const values: Preset['values'] = {}
-    for (const n of this.doc.nodes) values[n.id] = { ...n.params }
+    for (const n of this.doc.nodes) {
+      const own = surface ? Object.fromEntries(Object.entries(n.params).filter(([k]) => this.blends(surface, n.id, k))) : { ...n.params }
+      if (Object.keys(own).length) values[n.id] = own
+    }
     return values
   }
 
-  /** Blend every parameter between presets, in normalised (slider) space. */
-  private morph() {
-    const presets = this.doc.presets
+  /** Blend a surface's parameters between its presets, in normalised (slider) space. */
+  private morph(surface?: string) {
+    const presets = this.pad(surface).presets
     if (!presets.length) return
-    const w = this.rawWeights()
+    const w = this.rawWeights(surface)
     this.morphing = true
     try {
-      this.morphAll(presets, w)
+      this.morphAll(presets, w, surface)
     } finally {
       this.morphing = false
     }
   }
 
-  private morphAll(presets: Preset[], w: number[]) {
+  private morphAll(presets: Preset[], w: number[], surface?: string) {
+    const extras = this.surfaces.length > 0
     for (const n of this.doc.nodes) {
       for (const p of spec(n.type).params) {
+        if (extras && !this.blends(surface, n.id, p.name)) continue
         let sum = 0
         let wsum = 0
         presets.forEach((pr, i) => {
@@ -495,6 +613,7 @@ export class Patch {
     this.emit({ kind: 'physics' })
     this.emit({ kind: 'midi' })
     this.emit({ kind: 'scenes' })
+    this.emit({ kind: 'surfaces' })
   }
 
   load(doc: PatchDoc) {
@@ -516,6 +635,10 @@ export class Patch {
     this.doc.physics = doc.physics ? { ...doc.physics } : undefined
     this.doc.scenes = doc.scenes?.length ? structuredClone(doc.scenes) : undefined
     this.doc.sceneFade = typeof doc.sceneFade === 'number' ? doc.sceneFade : undefined
+    this.doc.surfaces = doc.surfaces?.length
+      ? structuredClone(doc.surfaces).map((s) => ({ ...s, params: s.params.filter((r) => this.getNode(r.node)) }))
+      : undefined
+    this.emit({ kind: 'surfaces' })
     this.emit({ kind: 'scenes' })
     this.emit({ kind: 'presets' })
     this.emit({ kind: 'meta' })

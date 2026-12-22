@@ -56,6 +56,13 @@ loops don't need a delay module in them.
   it too. Double-click the ring to reset it.
 - **Multi-touch:** on a touchscreen each finger blends on its own and the sound
   is their average, so two fingers can hold two presets at once.
+- **Several surfaces:** **+ surface** adds another morph surface under the main
+  one. Press **assign** and click parameters in the patch to give them to it
+  (click again to give one back, Esc finishes); they get a dashed tag with the
+  surface's name. It has its own presets (**capture**) and cursor and blends
+  only its parameters, while the main surface blends everything else, so two
+  hands can play two parts of the patch. **×** removes it and its parameters go
+  back to the main surface. MIDI learn offers each surface's X and Y.
 - **Scenes:** **+ scene** snapshots every parameter. Click a scene, or press
   **1–9**, to crossfade to it over the fade time (or cut, at 0). Shift-click
   overwrites a scene, double-click renames it, Alt-click deletes it. Recalling
