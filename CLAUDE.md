@@ -13,6 +13,13 @@ Rust was installed with rustup's `--no-modify-path`, so a shell may need `export
 
 In dev, `window.app` exposes `{ patch, engine }` for console debugging (e.g. attach an AnalyserNode to `app.engine.node` to measure output).
 
+## Branches, versions and releases
+
+- `main` is what's live: every push to it deploys to GitHub Pages.
+- Each milestone is worked on in its own branch, `milestone/v<minor>-<slug>` (e.g. `milestone/v0.5-see-the-sound`), with commits that say `Closes #N` for its issues. It merges into `main` through a pull request when the milestone is done.
+- Releasing a milestone: bump `version` in `package.json` and `engine/Cargo.toml` (and their lock files) to `0.<minor>.0`, merge, then tag `main` with an annotated `v0.<minor>.0` tag and push it. The start screen shows the version from `package.json`.
+- Small fixes outside a milestone can go on `fix/<slug>` branches.
+
 ## Architecture rules
 
 - `src/model/` is plain, JSON-serialisable data and must not import from `engine/` or `ui/`. `Patch` is the single source of truth and emits `PatchEvent`s.
