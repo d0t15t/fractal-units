@@ -37,6 +37,6 @@ export function fromNorm(p: ParamSpec, n: number): number {
 export function formatParam(p: ParamSpec, v: number): string {
   if (p.options) return p.options[v] ?? String(v)
   const a = Math.abs(v)
-  const s = a >= 1000 ? (v / 1000).toFixed(1) + 'k' : a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : v.toFixed(2)
+  const s = (a >= 1000 ? (v / 1000).toFixed(1) + 'k' : a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : v.toFixed(2)).replace(/^-(0[.0k]*)$/, '$1') // no "-0.00"
   return p.unit ? `${s} ${p.unit}` : s
 }

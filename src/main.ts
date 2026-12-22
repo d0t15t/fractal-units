@@ -11,6 +11,7 @@ import { WebAudioEngine } from './engine/webAudioEngine'
 import { Patcher } from './ui/patcher'
 import { Visuals } from './ui/visuals'
 import { MorphPad } from './ui/morph'
+import { SurfaceList } from './ui/surfaces'
 import { MotionControls } from './ui/motion'
 import { MidiControls } from './ui/midi'
 import { Recorder } from './engine/recorder'
@@ -84,6 +85,7 @@ function boot() {
   const midi = new MidiControls(patch, $<HTMLButtonElement>('#midi'), $('#midi-axes'), toast)
   const undo = new History(patch)
   const scenes = new Scenes($('#scenes'), patch)
+  new SurfaceList($('#surfaces'), patch, toast)
   if (import.meta.env.DEV) Object.assign((window as unknown as { app: object }).app, { motion, midi, physics, undo, scenes })
 
   // Undo and redo: toolbar buttons, ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Y elsewhere).

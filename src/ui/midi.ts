@@ -9,7 +9,6 @@ import { sameTarget, type MidiTarget, type Patch } from '../model/patch'
 import { spec } from '../model/specs'
 import { fromNorm } from '../model/params'
 
-const describe = (t: MidiTarget) => ('cursor' in t ? `morph ${t.cursor.toUpperCase()}` : t.param)
 
 export class MidiControls {
   private access: MIDIAccess | null = null
@@ -27,10 +26,7 @@ export class MidiControls {
       button.disabled = true
       button.title = 'This browser has no Web MIDI (try Chrome, Edge or Firefox)'
     }
-    axes.innerHTML = `<span>MIDI learn:</span><button data-axis="x">morph X</button><button data-axis="y">morph Y</button>`
-    for (const b of axes.querySelectorAll<HTMLButtonElement>('button')) {
-      b.onclick = () => this.select({ cursor: b.dataset.axis as 'x' | 'y' })
-    }
+    this.renderAxes()
 
     // In learn mode a click on a parameter selects it instead of changing it.
     const pick = (ev: Event) => {
@@ -51,7 +47,8 @@ export class MidiControls {
       }
     })
     patch.on((e) => {
-      if (e.kind === 'midi' || e.kind === 'nodeAdded' || e.kind === 'modAdded' || e.kind === 'modRemoved') this.renderBadges()
+      if (e.kind === 'surfaces') this.renderAxes()
+      if (e.kind === 'midi' || e.kind === 'nodeAdded' || e.kind === 'modAdded' || e.kind === 'modRemoved' || e.kind === 'surfaces') this.renderBadges()
     })
     this.refresh()
   }
@@ -88,8 +85,36 @@ export class MidiControls {
     if (target) this.elementFor(target)?.classList.add('midi-selected')
   }
 
+  /** Buttons for each morph cursor's axes: the main surface's, then each extra one's. */
+  private renderAxes() {
+    const surfaces = this.patch.surfaces
+    this.axes.innerHTML = `<span>MIDI learn:</span><button data-axis="x">morph X</button><button data-axis="y">morph Y</button>`
+    for (const s of surfaces) {
+      for (const axis of ['x', 'y']) {
+        const b = document.createElement('button')
+        b.dataset.axis = axis
+        b.dataset.surface = s.id
+        b.textContent = `${s.name} ${axis.toUpperCase()}`
+        this.axes.append(b)
+      }
+    }
+    for (const b of this.axes.querySelectorAll<HTMLButtonElement>('button')) {
+      const surface = b.dataset.surface
+      b.onclick = () => this.select({ cursor: b.dataset.axis as 'x' | 'y', ...(surface ? { surface } : {}) })
+    }
+  }
+
+  private describe(t: MidiTarget) {
+    if (!('cursor' in t)) return t.param
+    const s = t.surface && this.patch.surfaces.find((s) => s.id === t.surface)
+    return `${s ? s.name : 'morph'} ${t.cursor.toUpperCase()}`
+  }
+
   private elementFor(t: MidiTarget): HTMLElement | null {
-    if ('cursor' in t) return this.axes.querySelector(`[data-axis="${t.cursor}"]`)
+    if ('cursor' in t) {
+      const which = t.surface ? `[data-surface="${t.surface}"]` : ':not([data-surface])'
+      return this.axes.querySelector(`[data-axis="${t.cursor}"]${which}`)
+    }
     return document.querySelector(`.param-wrap[data-node="${t.node}"][data-param="${t.param}"]`)
   }
 
@@ -126,7 +151,7 @@ export class MidiControls {
     const channel = status & 0x0f
     if (this.learning && this.selected) {
       this.patch.mapMidi(cc, channel, this.selected)
-      this.toast(`CC ${cc} → ${describe(this.selected)}`)
+      this.toast(`CC ${cc} → ${this.describe(this.selected)}`)
       this.select(null)
       return
     }
@@ -135,8 +160,8 @@ export class MidiControls {
       if (m.cc !== cc || (m.channel >= 0 && m.channel !== channel)) continue
       const t = m.target
       if ('cursor' in t) {
-        const c = this.patch.doc.cursor
-        this.patch.setCursor(t.cursor === 'x' ? n : c.x, t.cursor === 'y' ? n : c.y)
+        const c = this.patch.pad(t.surface).cursor
+        this.patch.setCursor(t.cursor === 'x' ? n : c.x, t.cursor === 'y' ? n : c.y, t.surface)
       } else {
         const node = this.patch.getNode(t.node)
         const p = node && spec(node.type).params.find((p) => p.name === t.param)

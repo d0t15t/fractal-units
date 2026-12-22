@@ -21,8 +21,10 @@ const LIMIT = 200
 const SETTLE_MS = 400
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-/** Equal apart from the cursor. */
-const sameContent = (a: Snapshot, b: Snapshot) => same({ ...a, cursor: 0 }, { ...b, cursor: 0 })
+/** The surfaces without their cursors. */
+const surfaceContent = (s: Snapshot) => (s.surfaces ?? []).map((x) => ({ ...x, cursor: 0 }))
+/** Equal apart from the cursors. */
+const sameContent = (a: Snapshot, b: Snapshot) => same({ ...a, cursor: 0, surfaces: surfaceContent(a) }, { ...b, cursor: 0, surfaces: surfaceContent(b) })
 const byId = <T extends { id: string }>(list: T[] | undefined) => new Map((list ?? []).map((x) => [x.id, x]))
 
 export class History {
@@ -100,17 +102,30 @@ export class History {
       // Moved by the morph surface: part of the current state, not an edit.
       const n = this.base.nodes.find((n) => n.id === e.id)
       if (n) n.params[e.name] = e.value
-      this.base.cursor = { ...this.patch.doc.cursor }
+      this.followCursors()
       return
     }
-    // Moving the morph cursor emits 'presets' too, without changing any preset.
-    if (e.kind === 'presets' && same(this.patch.doc.presets, this.base.presets)) {
-      this.base.cursor = { ...this.patch.doc.cursor }
+    // Moving a morph cursor emits 'presets' too, without changing any preset.
+    if (
+      e.kind === 'presets' &&
+      same(this.patch.doc.presets, this.base.presets) &&
+      same(surfaceContent(this.patch.doc), surfaceContent(this.base))
+    ) {
+      this.followCursors()
       return
     }
     this.cancelPending()
     this.pending = setTimeout(() => this.commit(), SETTLE_MS)
     this.changed()
+  }
+
+  /** Take every cursor's position into the current state, without making a step. */
+  private followCursors() {
+    this.base.cursor = { ...this.patch.doc.cursor }
+    for (const s of this.base.surfaces ?? []) {
+      const now = this.patch.surfaces.find((x) => x.id === s.id)
+      if (now) s.cursor = { ...now.cursor }
+    }
   }
 
   private cancelPending() {
@@ -124,7 +139,7 @@ export class History {
 
   private snapshot(): Snapshot {
     const doc = this.patch.serialize()
-    return { ...doc, mods: doc.mods ?? [], midi: doc.midi ?? [] }
+    return { ...doc, mods: doc.mods ?? [], midi: doc.midi ?? [], surfaces: doc.surfaces ?? [] }
   }
 
   /** Make the patch go from `from` to `to`, touching only what differs between them. */
@@ -156,7 +171,9 @@ export class History {
         else if (before.depth !== m.depth) p.setModDepth(m.id, m.depth)
       }
 
-      // Presets (and with them the cursor) before parameters, since moving them re-blends.
+      // Surfaces, then presets (and with them the cursors), before parameters,
+      // since they decide which surface blends what, and re-blend.
+      if (!same(surfaceContent(from), surfaceContent(to))) p.setSurfaces(to.surfaces)
       if (!same(from.presets, to.presets)) p.setPresets(to.presets, to.cursor)
       // Positions and values last, compared with the patch as it now is.
       for (const n of to.nodes) this.updateNode(n)
