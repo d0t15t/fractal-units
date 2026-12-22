@@ -15,7 +15,8 @@ export interface GestureListener {
 export class MorphPad {
   private g: CanvasRenderingContext2D
   private size = 0
-  gestures: GestureListener | null = null
+  /** Told about hand-made cursor gestures (the recorder, the physics). */
+  readonly gestures: GestureListener[] = []
   /** A recorded path to draw faintly under everything, flat x,y pairs. */
   trail: number[] = []
 
@@ -55,7 +56,7 @@ export class MorphPad {
       dragging = { preset: hit?.id }
       if (!hit) {
         const p = this.norm(ev)
-        this.gestures?.down(p.x, p.y)
+        for (const g of this.gestures) g.down(p.x, p.y)
         this.patch.setCursor(p.x, p.y)
       }
     })
@@ -64,12 +65,12 @@ export class MorphPad {
       const p = this.norm(ev)
       if (dragging.preset) this.patch.movePreset(dragging.preset, p.x, p.y)
       else {
-        this.gestures?.move(p.x, p.y)
+        for (const g of this.gestures) g.move(p.x, p.y)
         this.patch.setCursor(p.x, p.y)
       }
     })
     const end = () => {
-      if (dragging && !dragging.preset) this.gestures?.up()
+      if (dragging && !dragging.preset) for (const g of this.gestures) g.up()
       dragging = null
     }
     this.canvas.addEventListener('pointerup', end)

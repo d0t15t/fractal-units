@@ -50,7 +50,7 @@ export class MotionControls implements GestureListener {
       this.patch.setMotion({ ...m, speed: Number(this.speed.value) })
       this.playStart = performance.now() - (phase / Number(this.speed.value)) * 1000
     }
-    pad.gestures = this
+    pad.gestures.push(this)
     patch.on((e) => {
       if (e.kind !== 'motion') return
       if (this.state === 'playing' && !this.patch.doc.motion) this.set('idle')

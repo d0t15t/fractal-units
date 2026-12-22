@@ -44,6 +44,11 @@ loops don't need a delay module in them.
 - **Morph recording:** press **● rec**, then drag the morph cursor once; when you
   let go, the gesture loops. Grab the cursor to take over while it plays, and
   change the speed from ¼× to 4×.
+- **Cursor physics:** set **after a flick** to *drift* or *orbit presets*, then
+  throw the cursor. Drift slows with friction and bounces off the edges; orbit
+  also pulls the cursor towards every preset, like gravity. Grab it to stop it.
+- **Recording:** **● Record** in the toolbar captures the output; pressing it
+  again downloads a WAV file (32-bit float, lossless). Recordings stop at one hour.
 - **Patch links:** **Share link** copies a URL with the whole patch packed into
   it, so whoever opens it gets that exact patch. Looper audio files aren't included.
 - **MIDI:** the **MIDI** button asks for access, then turns on learn mode: click

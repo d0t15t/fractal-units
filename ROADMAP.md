@@ -8,13 +8,13 @@ Planning lives in [GitHub issues](https://github.com/d0t15t/fractal-units/issues
 Sounds that evolve on their own.
 - #1 LFO and random modulation sources ✓
 - #2 Morph recording and looping ✓
-- #3 Cursor physics on the morph surface
+- #3 Cursor physics on the morph surface ✓
 
 ### [v0.3 Play and share](https://github.com/d0t15t/fractal-units/milestone/2)
 Play it with your hands, and share the results.
 - #4 MIDI input and MIDI learn ✓
 - #5 Patch links: share a patch in the URL ✓
-- #6 Record the output to a WAV file
+- #6 Record the output to a WAV file ✓
 
 ## Idea pool
 

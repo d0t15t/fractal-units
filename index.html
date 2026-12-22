@@ -17,6 +17,7 @@
       <select id="examples" aria-label="Load an example patch"><option value="">examples…</option></select>
       <input id="open-file" type="file" accept=".json,application/json" hidden />
       <span class="spacer"></span>
+      <button id="record" title="Record the output to a WAV file">● Record</button>
       <button id="midi">MIDI</button>
       <button id="power" class="power">audio on</button>
     </header>
@@ -31,12 +32,14 @@
         <h2>Morph surface</h2>
         <canvas id="morph"></canvas>
         <div id="motion" class="motion"></div>
+        <div id="physics" class="physics"></div>
         <div id="midi-axes" class="midi-axes" hidden></div>
         <button id="capture">Capture preset at cursor</button>
         <ul class="hints">
           <li><b>Drag</b> the empty surface to move the cursor and blend presets.</li>
           <li><b>Capture</b> saves the current settings at the cursor, overwriting a preset that's already there.</li>
           <li><b>Drag</b> a numbered point to move it. <b>Alt-click</b> deletes it.</li>
+          <li>Set <b>after a flick</b> to drift or orbit, then throw the cursor: it keeps moving until you grab it.</li>
           <li><b>● rec</b>, then drag the cursor once: when you let go, the gesture loops. Grab the cursor to take over while it plays.</li>
           <li>On the canvas, drag from an <b>output</b> dot to an <b>input</b> dot. Click a cable to remove it.</li>
           <li>Drag from an output onto a <b>parameter</b> to modulate it, usually from a purple LFO or Random module.</li>

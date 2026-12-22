@@ -33,5 +33,7 @@ In dev, `window.app` exposes `{ patch, engine }` for console debugging (e.g. att
 - Optional patch-document fields (`mods`, `motion`, `midi`, `meta`) must stay optional so older saved patches and links still load.
 - Patch links (`src/model/share.ts`) are `#p=1.<base64url deflate-raw JSON>`. Bump the `1` if the encoding changes, and keep decoding old versions.
 - Morph recording playback (`src/ui/motion.ts`) and MIDI (`src/ui/midi.ts`) live in the UI and act only through `Patch` methods; their data (`motion`, `midi`) is stored in the patch. `app.motion` and `app.midi` are on `window.app` in dev; `app.midi.handle([0xB0, cc, value])` simulates a controller.
+- Recording (`src/engine/recorder.ts`) taps `engine.output`, which every engine must expose (`AudioEngine.output`/`context`). In the Web Audio engine, Output modules send to the engine's master gain (the `bus` argument of each factory), never straight to `ctx.destination`.
+- In CSS, never let a `display` rule hide the `hidden` attribute: the global `[hidden] { display: none !important }` rule handles it.
 - When testing audio on the dev server, mute it first: before pressing Start, wrap `AudioNode.prototype.connect` so the engine node goes through an AnalyserNode and a zero gain to the destination.
 - Real-time code (`Module::process`, the worklet's `process()`): no allocation, no locking. Graph rebuilds currently allocate on the audio thread when topology changes; that's a known Phase 2 gap.

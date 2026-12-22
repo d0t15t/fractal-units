@@ -15,7 +15,8 @@ export interface ModuleInstance {
   mountUI?(el: HTMLElement): void
 }
 
-type Factory = (ctx: AudioContext) => ModuleInstance
+/** `bus` is where Output modules send the mix (the engine's master). */
+type Factory = (ctx: AudioContext, bus: AudioNode) => ModuleInstance
 
 function ramp(ctx: AudioContext, param: AudioParam, v: number, immediate: boolean) {
   if (immediate) param.setValueAtTime(v, ctx.currentTime)
@@ -268,7 +269,7 @@ export const FACTORIES: Record<string, Factory> = {
     }
   },
 
-  output(ctx) {
+  output(ctx, bus) {
     const vol = ctx.createGain()
     // A brick-wall-ish limiter, because feedback patches can get loud fast.
     const limiter = ctx.createDynamicsCompressor()
@@ -277,7 +278,7 @@ export const FACTORIES: Record<string, Factory> = {
     limiter.ratio.value = 20
     limiter.attack.value = 0.002
     limiter.release.value = 0.1
-    vol.connect(limiter).connect(ctx.destination)
+    vol.connect(limiter).connect(bus)
     return {
       inputs: [vol],
       outputs: [],

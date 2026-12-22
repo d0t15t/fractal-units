@@ -20,6 +20,13 @@ export interface Preset { id: string; x: number; y: number; values: Record<strin
  * `points` is flat: t (seconds from the start), x, y, t, x, y, …
  */
 export interface Motion { points: number[]; duration: number; speed: number }
+/**
+ * How the morph cursor moves after you let go of it.
+ * - off: it stays where you left it
+ * - drift: it keeps the speed of your flick, slows with friction, bounces off the edges
+ * - orbit: as drift, and every preset pulls on it like gravity
+ */
+export interface Physics { mode: 'off' | 'drift' | 'orbit'; friction: number }
 /** What a MIDI control drives: a module parameter, or one axis of the morph cursor. */
 export type MidiTarget = { node: string; param: string } | { cursor: 'x' | 'y' }
 /** A MIDI CC mapped to a target. `channel` is 0–15, or -1 for any channel. */
@@ -35,6 +42,7 @@ export interface PatchDoc {
   presets: Preset[]
   cursor: { x: number; y: number }
   motion?: Motion
+  physics?: Physics
   midi?: MidiMap[]
   meta?: PatchMeta
 }
@@ -52,6 +60,7 @@ export type PatchEvent =
   | { kind: 'presets' }
   | { kind: 'meta' }
   | { kind: 'motion' }
+  | { kind: 'physics' }
   | { kind: 'midi' }
 
 type Listener = (e: PatchEvent) => void
@@ -225,6 +234,11 @@ export class Patch {
     this.emit({ kind: 'midi' })
   }
 
+  setPhysics(physics: Physics) {
+    this.doc.physics = { mode: physics.mode, friction: Math.min(1, Math.max(0, physics.friction)) }
+    this.emit({ kind: 'physics' })
+  }
+
   setMotion(motion: Motion | undefined) {
     this.doc.motion = motion ? structuredClone(motion) : undefined
     this.emit({ kind: 'motion' })
@@ -306,6 +320,7 @@ export class Patch {
     this.emit({ kind: 'presets' })
     this.emit({ kind: 'meta' })
     this.emit({ kind: 'motion' })
+    this.emit({ kind: 'physics' })
     this.emit({ kind: 'midi' })
   }
 
@@ -325,9 +340,11 @@ export class Patch {
     this.doc.meta = doc.meta ? { ...doc.meta } : undefined
     this.doc.motion = doc.motion?.points?.length ? structuredClone(doc.motion) : undefined
     this.doc.midi = (doc.midi ?? []).filter((m) => !('node' in m.target) || this.getNode(m.target.node))
+    this.doc.physics = doc.physics ? { ...doc.physics } : undefined
     this.emit({ kind: 'presets' })
     this.emit({ kind: 'meta' })
     this.emit({ kind: 'motion' })
+    this.emit({ kind: 'physics' })
     this.emit({ kind: 'midi' })
   }
 

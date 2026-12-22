@@ -38,6 +38,14 @@ export class WasmEngine implements AudioEngine {
     return this.ctx?.state === 'running'
   }
 
+  get context() {
+    return this.ctx
+  }
+
+  get output() {
+    return this.node
+  }
+
   async start() {
     if (this.ctx) return
     const bytes = await (await fetch(wasmUrl)).arrayBuffer()

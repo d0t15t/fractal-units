@@ -9,6 +9,7 @@ import granulatorUrl from './worklets/granulator.ts?worker&url'
 export class WebAudioEngine implements AudioEngine {
   readonly name = 'web audio'
   ctx: AudioContext | null = null
+  private master: GainNode | null = null
   private instances = new Map<string, ModuleInstance>()
 
   constructor(private patch: Patch) {
@@ -19,11 +20,21 @@ export class WebAudioEngine implements AudioEngine {
     return this.ctx?.state === 'running'
   }
 
+  get context() {
+    return this.ctx
+  }
+
+  get output() {
+    return this.master
+  }
+
   /** Must be called from a user gesture (browsers block audio until then). */
   async start() {
     if (this.ctx) return
     const ctx = new AudioContext({ latencyHint: 'interactive' })
     await ctx.audioWorklet.addModule(granulatorUrl)
+    this.master = ctx.createGain()
+    this.master.connect(ctx.destination)
     this.ctx = ctx
     for (const n of this.patch.doc.nodes) this.add(n)
     for (const c of this.patch.doc.connections) this.connect(c)
@@ -64,8 +75,8 @@ export class WebAudioEngine implements AudioEngine {
 
   private add(n: PatchNode) {
     const factory = FACTORIES[n.type]
-    if (!factory || !this.ctx) return console.warn(`No engine implementation for ${n.type}`)
-    const inst = factory(this.ctx)
+    if (!factory || !this.ctx || !this.master) return console.warn(`No engine implementation for ${n.type}`)
+    const inst = factory(this.ctx, this.master)
     for (const [name, v] of Object.entries(n.params)) inst.setParam(name, v, true)
     this.instances.set(n.id, inst)
   }

@@ -10,6 +10,8 @@ import { Patcher } from './ui/patcher'
 import { MorphPad } from './ui/morph'
 import { MotionControls } from './ui/motion'
 import { MidiControls } from './ui/midi'
+import { Recorder } from './engine/recorder'
+import { CursorPhysics } from './ui/physics'
 
 const STORAGE_KEY = 'fractal-units.patch'
 const OLD_STORAGE_KEY = 'loam.patch' // before the rename; read once, then dropped
@@ -64,8 +66,9 @@ function boot() {
   const patcher = new Patcher($('#patcher'), patch, engine)
   const pad = new MorphPad($<HTMLCanvasElement>('#morph'), patch)
   const motion = new MotionControls($('#motion'), patch, pad)
+  const physics = new CursorPhysics($('#physics'), patch, pad, () => motion.playing)
   const midi = new MidiControls(patch, $<HTMLButtonElement>('#midi'), $('#midi-axes'), toast)
-  if (import.meta.env.DEV) Object.assign((window as unknown as { app: object }).app, { motion, midi })
+  if (import.meta.env.DEV) Object.assign((window as unknown as { app: object }).app, { motion, midi, physics })
 
   // Add-module menu, grouped by category.
   const add = $<HTMLSelectElement>('#add')
@@ -123,6 +126,48 @@ function boot() {
       toast(`Couldn't copy automatically: the link is in the address bar.${note}`)
     }
   }
+
+  // Record the output to a WAV file.
+  const MAX_SECONDS = 60 * 60 // about 1.3 GB at 44.1 kHz; keeps the tab from running out of memory
+  const recBtn = $<HTMLButtonElement>('#record')
+  let recorder: Recorder | null = null
+  let recTimer = 0
+  const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+  const stopRecording = async () => {
+    if (!recorder?.recording) return
+    clearInterval(recTimer)
+    recBtn.textContent = 'saving…'
+    const blob = await recorder.stop()
+    const seconds = recorder.seconds // after stop: includes the last chunk
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
+    const title = (patch.doc.meta?.title ?? 'patch').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+    a.download = `fractal-units-${title}-${stamp}.wav`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+    recBtn.textContent = '● Record'
+    recBtn.classList.remove('on')
+    const length = seconds < 60 ? `${seconds.toFixed(1)} s` : clock(seconds)
+    toast(`Saved ${length} of audio (${(blob.size / 1e6).toFixed(1)} MB).`)
+  }
+  recBtn.onclick = async () => {
+    if (recorder?.recording) return stopRecording()
+    if (!engine.context || !engine.output) return
+    recorder ??= new Recorder(engine.context, engine.output)
+    await recorder.start()
+    recBtn.classList.add('on')
+    const show = () => {
+      recBtn.textContent = `■ ${clock(recorder!.seconds)} · ${(recorder!.bytes / 1e6).toFixed(1)} MB`
+      if (recorder!.seconds >= MAX_SECONDS) {
+        toast('Stopped at one hour.')
+        stopRecording()
+      }
+    }
+    show()
+    recTimer = window.setInterval(show, 250)
+  }
+  if (import.meta.env.DEV) Object.assign((window as unknown as { app: object }).app, { recorder: () => recorder })
 
   const file = $<HTMLInputElement>('#open-file')
   $('#open').onclick = () => file.click()
