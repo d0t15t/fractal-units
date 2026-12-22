@@ -1,6 +1,6 @@
 [package]
 name = "fractal-units-engine"
-version = "0.10.0"
+version = "0.11.0"
 edition = "2024"
 description = "Audio graph engine for Fractal Units: runs as WebAssembly in an AudioWorklet, natively later"
 publish = false

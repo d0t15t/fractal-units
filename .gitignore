@@ -3,3 +3,5 @@ dist
 .DS_Store
 engine/target
 src/engine/wasm/*.wasm
+src-tauri/target
+src-tauri/gen/schemas

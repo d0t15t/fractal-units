@@ -1,5 +1,16 @@
 import type { Telemetry } from './telemetry'
 
+/** A recording of the engine's output in progress. */
+export interface Recording {
+  readonly recording: boolean
+  readonly seconds: number
+  /** Approximate size of the file so far. */
+  readonly bytes: number
+  start(): Promise<void>
+  /** Stop and return the take as a WAV file. */
+  stop(): Promise<Blob>
+}
+
 /** What the app needs from an audio engine. Engines follow the patch's events themselves. */
 export interface AudioEngine {
   /** Short name shown in the toolbar. */
@@ -13,6 +24,8 @@ export interface AudioEngine {
   /** Must be called from a user gesture (browsers block audio until then). */
   start(): Promise<void>
   toggle(): Promise<void>
+  /** Something that records the output, once started. */
+  recorder(): Recording | null
   /** Add controls that only make sense next to the audio (loading a file, input status). */
   mountUI(id: string, el: HTMLElement): void
 }

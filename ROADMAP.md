@@ -17,19 +17,20 @@ No milestone scheduled yet: pick one from the idea pool.
 - [v0.8 Share wider](https://github.com/d0t15t/fractal-units/milestone/7): #17 embed mode · #16 patch gallery
 - [v0.9 Spectral freeze](https://github.com/d0t15t/fractal-units/milestone/8): #10 spectral freeze module
 - [v0.10 Several surfaces](https://github.com/d0t15t/fractal-units/milestone/9): #7 several morph surfaces
+- [v0.11 Mac app](https://github.com/d0t15t/fractal-units/milestone/10): #37 Tauri app shell · #24 native engine on CoreAudio
 
-Releases are tagged `v0.1.0`, `v0.3.0` (v0.2 and v0.3 shipped together), `v0.4.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`, `v0.9.0` and `v0.10.0`.
+Releases are tagged `v0.1.0`, `v0.3.0` (v0.2 and v0.3 shipped together), `v0.4.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`, `v0.9.0`, `v0.10.0` and `v0.11.0`. From v0.11 on, each release has a Mac app `.dmg` on [GitHub Releases](https://github.com/d0t15t/fractal-units/releases).
 
 ## Idea pool
 
 | Area | Issues |
 |---|---|
-| Platform | #24 Mac app (Tauri) · #25 CLAP/VST3 plugin · #26 collaborative patching |
+| Platform | #25 CLAP/VST3 plugin · #26 collaborative patching |
 
 ## Phases
 
 1. **Browser prototype** (done): TypeScript patcher on Web Audio.
-2. **Rust engine in WebAssembly** (done, with #23 still open): the whole graph in one AudioWorklet.
-3. **Mac app** (#24): the same engine natively through CoreAudio.
+2. **Rust engine in WebAssembly** (done): the whole graph in one AudioWorklet.
+3. **Mac app** (done in v0.11): the same engine natively through CoreAudio.
 
 Commit messages that say `Closes #N` close the issue when they land on `main`.
