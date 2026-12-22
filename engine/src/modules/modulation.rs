@@ -1,4 +1,4 @@
-//! Modulation sources: slow control signals in -1..1. Their outputs can feed
+//! Modulation sources: control signals in -1..1 (the follower: 0..1). Their outputs can feed
 //! audio inputs like any module, but mostly they drive parameters through
 //! modulation routes (see `Engine::set_mod`).
 
@@ -104,5 +104,84 @@ impl Module for Random {
             1 => self.smooth = v.clamp(0.0, 1.0),
             _ => {}
         }
+    }
+}
+
+/// Envelope follower: how loud the input is, as a 0..1 control signal, so
+/// one sound can move another's parameters (a voice opening a filter, say).
+pub struct Follower {
+    sr: f32,
+    attack: f32,
+    release: f32,
+    gain: Smoothed,
+    env: f32,
+}
+
+impl New for Follower {
+    fn new(sr: f32) -> Self {
+        Self { sr, attack: 0.01, release: 0.2, gain: Smoothed::new(4.0, sr, SMOOTH), env: 0.0 }
+    }
+}
+
+impl Module for Follower {
+    fn process(&mut self, ctx: &mut ProcessCtx, inputs: &[Stereo], outputs: &mut [Stereo]) {
+        let up = 1.0 - (-1.0 / (self.attack.max(1e-4) * self.sr)).exp();
+        let down = 1.0 - (-1.0 / (self.release.max(1e-3) * self.sr)).exp();
+        let gain = self.gain.advance(ctx.frames);
+        let out = &mut outputs[0];
+        for f in 0..ctx.frames {
+            let level = inputs[0][0][f].abs().max(inputs[0][1][f].abs());
+            let k = if level > self.env { up } else { down };
+            self.env += (level - self.env) * k;
+            let y = (self.env * gain).min(1.0);
+            out[0][f] = y;
+            out[1][f] = y;
+        }
+    }
+
+    fn set_param(&mut self, index: usize, v: f32, imm: bool) {
+        match index {
+            0 => self.attack = v / 1000.0,
+            1 => self.release = v / 1000.0,
+            2 => self.gain.set(v, imm),
+            _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{BLOCK, SILENT};
+
+    #[test]
+    fn follower_rises_with_sound_and_falls_after() {
+        let sr = 48_000.0;
+        let mut m = Follower::new(sr);
+        m.set_param(0, 5.0, true); // attack, ms
+        m.set_param(1, 100.0, true); // release, ms
+        m.set_param(2, 4.0, true);
+        let mut master = SILENT;
+        let mut out = [SILENT];
+        let mut levels = Vec::new();
+        for block in 0..200 {
+            let mut input = SILENT;
+            if block < 100 {
+                for f in 0..BLOCK {
+                    let s = ((block * BLOCK + f) as f32 * 440.0 / sr * std::f32::consts::TAU).sin() * 0.2;
+                    input[0][f] = s;
+                    input[1][f] = s;
+                }
+            }
+            let mut ctx = ProcessCtx { sample_rate: sr, frames: BLOCK, host_in: &SILENT, master: &mut master };
+            m.process(&mut ctx, &[input], &mut out);
+            levels.push(out[0][0][BLOCK - 1]);
+        }
+        assert!(levels.iter().all(|v| (0.0..=1.0).contains(v)));
+        // 0.2 peak × gain 4 ≈ 0.8 while the tone plays (a little less: the envelope ripples).
+        assert!((0.55..=0.85).contains(&levels[90]), "while playing {}", levels[90]);
+        // 0.27 s of silence with a 100 ms release leaves e^-2.7 of the level: about 0.05.
+        assert!(levels[199] < 0.07, "after release {}", levels[199]);
+        assert!(levels[110] > levels[150] && levels[150] > levels[199], "it should fall smoothly");
     }
 }

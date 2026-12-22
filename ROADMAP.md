@@ -4,17 +4,13 @@ Planning lives in [GitHub issues](https://github.com/d0t15t/fractal-units/issues
 
 ## Next
 
-### [v0.4 New sounds](https://github.com/d0t15t/fractal-units/milestone/3)
-A wider sound palette.
-- #11 Comb and resonator bank: makes any noise or feedback sing in a key
-- #12 Wavefolder and saturation: grit and harmonics
-- #13 Shimmer: a delay whose echoes climb in pitch
-- #14 Envelope follower: one sound's loudness moves another's parameters
+No milestone scheduled yet: pick one from the idea pool.
 
 ## Done
 
 - [v0.2 Movement](https://github.com/d0t15t/fractal-units/milestone/1): #1 LFO and random modulation · #2 morph recording · #3 cursor physics
 - [v0.3 Play and share](https://github.com/d0t15t/fractal-units/milestone/2): #4 MIDI learn · #5 patch links · #6 WAV recording
+- [v0.4 New sounds](https://github.com/d0t15t/fractal-units/milestone/3): #11 resonator bank · #12 wavefolder · #13 shimmer · #14 envelope follower
 
 ## Idea pool
 

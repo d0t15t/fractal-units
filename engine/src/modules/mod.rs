@@ -6,6 +6,9 @@
 mod effects;
 mod granulator;
 mod modulation;
+mod resonator;
+mod shaping;
+mod shimmer;
 mod sources;
 mod utility;
 
@@ -65,6 +68,28 @@ pub const MODULES: &[ModuleInfo] = &[
     ModuleInfo { name: "output", inputs: 1, outputs: 0, params: &["volume"], create: make::<utility::Output> },
     ModuleInfo { name: "lfo", inputs: 0, outputs: 1, params: &["shape", "rate"], create: make::<modulation::Lfo> },
     ModuleInfo { name: "random", inputs: 0, outputs: 1, params: &["rate", "smooth"], create: make::<modulation::Random> },
+    ModuleInfo {
+        name: "resonator",
+        inputs: 1,
+        outputs: 1,
+        params: &["root", "chord", "decay", "bright", "mix"],
+        create: make::<resonator::Resonator>,
+    },
+    ModuleInfo {
+        name: "shimmer",
+        inputs: 1,
+        outputs: 1,
+        params: &["shift", "time", "feedback", "tone", "mix"],
+        create: make::<shimmer::Shimmer>,
+    },
+    ModuleInfo {
+        name: "follower",
+        inputs: 1,
+        outputs: 1,
+        params: &["attack", "release", "gain"],
+        create: make::<modulation::Follower>,
+    },
+    ModuleInfo { name: "fold", inputs: 1, outputs: 1, params: &["drive", "fold", "tone", "mix"], create: make::<shaping::Fold> },
 ];
 
 /// Player commands.

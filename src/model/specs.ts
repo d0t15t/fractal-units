@@ -88,6 +88,35 @@ export const SPECS: ModuleSpec[] = [
     type: 'output', label: 'Output', category: 'utility', inputs: ['in'], outputs: [],
     params: [{ name: 'volume', label: 'volume', min: 0, max: 1, default: 0.7 }],
   },
+  {
+    type: 'resonator', label: 'Resonator', category: 'process', inputs: ['in'], outputs: ['out'],
+    params: [
+      { name: 'root', label: 'root', min: 40, max: 2000, default: 110, curve: 'exp', unit: 'Hz' },
+      { name: 'chord', label: 'chord', min: 0, max: 6, default: 2, options: ['octaves', 'fifths', 'major', 'minor', 'sus4', '7th', 'cluster'] },
+      { name: 'decay', label: 'decay', min: 0.05, max: 10, default: 1.5, curve: 'exp', unit: 's' },
+      { name: 'bright', label: 'brightness', min: 0, max: 1, default: 0.5 },
+      { name: 'mix', label: 'mix', min: 0, max: 1, default: 0.8 },
+    ],
+  },
+  {
+    type: 'shimmer', label: 'Shimmer', category: 'process', inputs: ['in'], outputs: ['out'],
+    params: [
+      { name: 'shift', label: 'shift', min: -12, max: 12, default: 12, unit: 'st' },
+      { name: 'time', label: 'time', min: 0.05, max: 2, default: 0.35, curve: 'exp', unit: 's' },
+      { name: 'feedback', label: 'feedback', min: 0, max: 0.95, default: 0.6 },
+      { name: 'tone', label: 'tone', min: 1000, max: 16000, default: 6000, curve: 'exp', unit: 'Hz' },
+      { name: 'mix', label: 'mix', min: 0, max: 1, default: 0.4 },
+    ],
+  },
+  {
+    type: 'fold', label: 'Wavefolder', category: 'process', inputs: ['in'], outputs: ['out'],
+    params: [
+      { name: 'drive', label: 'drive', min: 1, max: 20, default: 2, curve: 'exp', unit: '×' },
+      { name: 'fold', label: 'saturate ↔ fold', min: 0, max: 1, default: 0.5 },
+      { name: 'tone', label: 'tone', min: 500, max: 18000, default: 12000, curve: 'exp', unit: 'Hz' },
+      { name: 'mix', label: 'mix', min: 0, max: 1, default: 1 },
+    ],
+  },
   // Modulation sources: drag from their output onto a parameter to modulate it.
   {
     type: 'lfo', label: 'LFO', category: 'modulation', inputs: [], outputs: ['mod'],
@@ -101,6 +130,14 @@ export const SPECS: ModuleSpec[] = [
     params: [
       { name: 'rate', label: 'rate', min: 0.05, max: 30, default: 1, curve: 'exp', unit: 'Hz' },
       { name: 'smooth', label: 'smooth', min: 0, max: 1, default: 0.5 },
+    ],
+  },
+  {
+    type: 'follower', label: 'Envelope Follower', category: 'modulation', inputs: ['in'], outputs: ['mod'],
+    params: [
+      { name: 'attack', label: 'attack', min: 1, max: 500, default: 10, curve: 'exp', unit: 'ms' },
+      { name: 'release', label: 'release', min: 10, max: 3000, default: 200, curve: 'exp', unit: 'ms' },
+      { name: 'gain', label: 'gain', min: 0.5, max: 20, default: 4, curve: 'exp', unit: '×' },
     ],
   },
 ]

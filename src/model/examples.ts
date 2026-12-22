@@ -28,9 +28,10 @@ export interface Example {
 const WAVE = { sine: 0, triangle: 1, saw: 2, square: 3 }
 const MODE = { lowpass: 0, highpass: 1, bandpass: 2, notch: 3 }
 const SHAPE = { sine: 0, triangle: 1, rampUp: 2, rampDown: 3, square: 4 }
+const CHORD = { octaves: 0, fifths: 1, major: 2, minor: 3, sus4: 4, seventh: 5, cluster: 6 }
 
 // Column and row positions on the canvas.
-const C = [30, 260, 490, 720, 950]
+const C = [30, 260, 490, 720, 950, 1180]
 const R = [30, 400]
 
 export const EXAMPLES: Example[] = [
@@ -212,6 +213,50 @@ export const EXAMPLES: Example[] = [
           filter: { q: 10 },
           gran: { size: 45, density: 40 },
         },
+      },
+    ],
+  },
+
+  {
+    id: 'new-sounds',
+    title: 'Singing resonators',
+    notes:
+      'All four v0.4 modules. A buzzing saw pulses through the ring mod, the Wavefolder adds grit, the Resonator makes it ring in a chord, and Shimmer sends each echo back an octave higher. The Envelope Follower listens to the pulses and opens the resonator\'s brightness on every one (its dotted cable). Morph between "glass", "growl" and "bells"; try the resonator\'s chord menu. Rust engine only.',
+    nodes: {
+      tone: { type: 'tone', x: C[0], y: R[0], params: { wave: WAVE.saw, freq: 55, gain: 0.35 } },
+      pulse: { type: 'ringmod', x: C[1], y: R[0], params: { freq: 2.5, mix: 1 } },
+      fold: { type: 'fold', x: C[2], y: R[0], params: { drive: 3, fold: 0.4, tone: 9000, mix: 1 } },
+      res: { type: 'resonator', x: C[3], y: R[0], params: { root: 220, chord: CHORD.minor, decay: 2.5, bright: 0.4, mix: 0.85 } },
+      shim: { type: 'shimmer', x: C[4], y: R[0], params: { shift: 12, time: 0.45, feedback: 0.55, tone: 6000, mix: 0.35 } },
+      out: { type: 'output', x: C[5], y: R[0], params: { volume: 0.5 } },
+      follow: { type: 'follower', x: C[2], y: R[1], params: { attack: 5, release: 250, gain: 4 } },
+      drift: { type: 'lfo', x: C[1], y: R[1] + 60, params: { shape: SHAPE.triangle, rate: 0.07 } },
+    },
+    cables: [['tone', 'pulse'], ['pulse', 'fold'], ['fold', 'res'], ['res', 'shim'], ['shim', 'out'], ['pulse', 'follow']],
+    mods: [
+      ['follow', 'res', 'bright', 0.5],
+      ['drift', 'fold', 'drive', 0.25],
+    ],
+    presets: [
+      { label: 'glass', x: 0.25, y: 0.25, set: { res: { root: 440, chord: CHORD.major, decay: 4 }, fold: { drive: 1.5, fold: 0.1 } } },
+      {
+        label: 'growl',
+        x: 0.75,
+        y: 0.35,
+        set: {
+          tone: { freq: 41 },
+          pulse: { freq: 6 },
+          fold: { drive: 10, fold: 1 },
+          res: { root: 82, chord: CHORD.fifths, decay: 1.2, bright: 0.7 },
+          shim: { shift: -12, feedback: 0.45 },
+          out: { volume: 0.28 }, // folding hard is loud
+        },
+      },
+      {
+        label: 'bells',
+        x: 0.45,
+        y: 0.8,
+        set: { pulse: { freq: 0.8 }, res: { root: 330, chord: CHORD.seventh, decay: 8, bright: 0.8 }, shim: { shift: 7, time: 0.7, feedback: 0.7, mix: 0.5 } },
       },
     ],
   },

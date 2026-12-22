@@ -31,7 +31,7 @@ npm run dev          # builds the engine, then serves http://localhost:5173
 
 | Source | Process | Modulation | Utility |
 |---|---|---|---|
-| Tone, Live Input, Looper (audio file) | Granulator, Feedback Delay, Filter, Ring Mod | LFO, Random | Mixer (4→1), Output |
+| Tone, Live Input, Looper (audio file) | Granulator, Feedback Delay, Filter, Ring Mod, Resonator, Shimmer, Wavefolder | LFO, Random, Envelope Follower | Mixer (4→1), Output |
 
 The master bus has a DC blocker and a limiter. Any cable can form a feedback
 loop: in the Rust engine a backward edge reads the previous 128-frame block, so
@@ -40,7 +40,8 @@ loops don't need a delay module in them.
 ## Playing it
 
 - **Modulation:** drag from any output onto a parameter, usually from an LFO or
-  Random module. Each route gets a depth slider under its parameter. Rust engine only.
+  Random module. Each route gets a depth slider under its parameter. An Envelope
+  Follower turns one sound's loudness into modulation for another. Rust engine only.
 - **Morph recording:** press **● rec**, then drag the morph cursor once; when you
   let go, the gesture loops. Grab the cursor to take over while it plays, and
   change the speed from ¼× to 4×.
@@ -69,6 +70,7 @@ sidebar and labelled presets on the morph surface:
 | Feedback howl | a self-sustaining loop with no delay module (Rust engine only) |
 | Two voices, four corners | two chains into the mixer, blended from four corner presets |
 | Movement (modulation) | LFO and Random modules moving filter, grain pitch and delay time |
+| Singing resonators | wavefolder, resonator chord, shimmer echoes and an envelope follower together (Rust engine only) |
 | Live granular | granulating the microphone, including freeze (use headphones) |
 
 Examples are plain data in `src/model/examples.ts`.
