@@ -4,24 +4,24 @@ Planning lives in [GitHub issues](https://github.com/d0t15t/fractal-units/issues
 
 ## Next
 
-### [v0.2 Movement](https://github.com/d0t15t/fractal-units/milestone/1)
-Sounds that evolve on their own.
-- #1 LFO and random modulation sources ✓
-- #2 Morph recording and looping ✓
-- #3 Cursor physics on the morph surface ✓
+### [v0.4 New sounds](https://github.com/d0t15t/fractal-units/milestone/3)
+A wider sound palette.
+- #11 Comb and resonator bank: makes any noise or feedback sing in a key
+- #12 Wavefolder and saturation: grit and harmonics
+- #13 Shimmer: a delay whose echoes climb in pitch
+- #14 Envelope follower: one sound's loudness moves another's parameters
 
-### [v0.3 Play and share](https://github.com/d0t15t/fractal-units/milestone/2)
-Play it with your hands, and share the results.
-- #4 MIDI input and MIDI learn ✓
-- #5 Patch links: share a patch in the URL ✓
-- #6 Record the output to a WAV file ✓
+## Done
+
+- [v0.2 Movement](https://github.com/d0t15t/fractal-units/milestone/1): #1 LFO and random modulation · #2 morph recording · #3 cursor physics
+- [v0.3 Play and share](https://github.com/d0t15t/fractal-units/milestone/2): #4 MIDI learn · #5 patch links · #6 WAV recording
 
 ## Idea pool
 
 | Area | Issues |
 |---|---|
 | Morph | #7 several surfaces · #8 preset gravity · #9 multi-touch |
-| Modules | #10 spectral freeze · #11 resonator bank · #12 wavefolder · #13 shimmer delay · #14 envelope follower |
+| Modules | #10 spectral freeze |
 | Performance | #15 scenes |
 | Sharing | #16 patch gallery · #17 embed mode |
 | Visual | #18 cable scopes · #19 grain visualiser · #20 level meters |
