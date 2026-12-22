@@ -262,6 +262,27 @@ export const EXAMPLES: Example[] = [
   },
 
   {
+    id: 'spectral-freeze',
+    title: 'Frozen chords',
+    notes:
+      'The Spectral Freeze module holds a moment of sound. A Random source steps a sawtooth between notes, the Granulator scatters each one into a cloud of pitches, and Spectral Freeze listens. Drag towards "frozen" and whatever is sounding holds still and sings on; "wash" holds it too but lets the phases drift into a shimmer. Back at "listening" it follows the live sound again. Rust engine only.',
+    nodes: {
+      tone: { type: 'tone', x: C[0], y: R[0], params: { wave: WAVE.saw, freq: 110, gain: 0.4 } },
+      grains: { type: 'granulator', x: C[1], y: R[0], params: { size: 90, density: 25, position: 0.2, spread: 1, pitch: 0, jitter: 7, width: 1, freeze: 0, mix: 1 } },
+      freeze: { type: 'spectral', x: C[2], y: R[0], params: { freeze: 0, blur: 0.3, drift: 0.1, mix: 1 } },
+      out: { type: 'output', x: C[3], y: R[0], params: { volume: 0.5 } },
+      steps: { type: 'random', x: C[0], y: R[1], params: { rate: 0.7, smooth: 0 } },
+    },
+    cables: [['tone', 'grains'], ['grains', 'freeze'], ['freeze', 'out']],
+    mods: [['steps', 'tone', 'freq', 0.2]],
+    presets: [
+      { label: 'listening', x: 0.2, y: 0.3, set: {} },
+      { label: 'frozen', x: 0.8, y: 0.3, set: { freeze: { freeze: 1, drift: 0 }, out: { volume: 0.7 } } },
+      { label: 'wash', x: 0.5, y: 0.82, set: { freeze: { freeze: 1, drift: 1, blur: 0.8 }, out: { volume: 0.7 } } },
+    ],
+  },
+
+  {
     id: 'live-granular',
     title: 'Live granular (microphone)',
     notes:

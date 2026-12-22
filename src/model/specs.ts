@@ -109,6 +109,15 @@ export const SPECS: ModuleSpec[] = [
     ],
   },
   {
+    type: 'spectral', label: 'Spectral Freeze', category: 'process', inputs: ['in'], outputs: ['out'],
+    params: [
+      { name: 'freeze', label: 'freeze', min: 0, max: 1, default: 0, options: onOff },
+      { name: 'blur', label: 'blur', min: 0, max: 1, default: 0.3 },
+      { name: 'drift', label: 'drift', min: 0, max: 1, default: 0.3 },
+      { name: 'mix', label: 'mix', min: 0, max: 1, default: 1 },
+    ],
+  },
+  {
     type: 'fold', label: 'Wavefolder', category: 'process', inputs: ['in'], outputs: ['out'],
     params: [
       { name: 'drive', label: 'drive', min: 1, max: 20, default: 2, curve: 'exp', unit: '×' },

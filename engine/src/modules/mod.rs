@@ -10,6 +10,7 @@ mod resonator;
 mod shaping;
 mod shimmer;
 mod sources;
+mod spectral;
 mod utility;
 
 use crate::Stereo;
@@ -96,6 +97,13 @@ pub const MODULES: &[ModuleInfo] = &[
         create: make::<modulation::Follower>,
     },
     ModuleInfo { name: "fold", inputs: 1, outputs: 1, params: &["drive", "fold", "tone", "mix"], create: make::<shaping::Fold> },
+    ModuleInfo {
+        name: "spectral",
+        inputs: 1,
+        outputs: 1,
+        params: &["freeze", "blur", "drift", "mix"],
+        create: make::<spectral::Spectral>,
+    },
 ];
 
 /// Player commands.

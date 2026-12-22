@@ -15,15 +15,15 @@ No milestone scheduled yet: pick one from the idea pool.
 - [v0.6 Solid ground](https://github.com/d0t15t/fractal-units/milestone/5): #21 undo and redo · #22 Looper audio saved with the patch · #23 allocation-free graph rebuilds
 - [v0.7 Perform](https://github.com/d0t15t/fractal-units/milestone/6): #8 preset gravity · #9 multi-touch · #15 scenes
 - [v0.8 Share wider](https://github.com/d0t15t/fractal-units/milestone/7): #17 embed mode · #16 patch gallery
+- [v0.9 Spectral freeze](https://github.com/d0t15t/fractal-units/milestone/8): #10 spectral freeze module
 
-Releases are tagged `v0.1.0`, `v0.3.0` (v0.2 and v0.3 shipped together), `v0.4.0`, `v0.5.0`, `v0.6.0`, `v0.7.0` and `v0.8.0`.
+Releases are tagged `v0.1.0`, `v0.3.0` (v0.2 and v0.3 shipped together), `v0.4.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0` and `v0.9.0`.
 
 ## Idea pool
 
 | Area | Issues |
 |---|---|
 | Morph | #7 several surfaces |
-| Modules | #10 spectral freeze |
 | Platform | #24 Mac app (Tauri) · #25 CLAP/VST3 plugin · #26 collaborative patching |
 
 ## Phases
