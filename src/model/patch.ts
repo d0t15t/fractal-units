@@ -7,16 +7,35 @@ import { clampParam, fromNorm, toNorm } from './params'
 
 export interface PatchNode { id: string; type: string; x: number; y: number; params: Record<string, number> }
 export interface Connection { id: string; from: string; out: number; to: string; in: number }
+/**
+ * A modulation route: a module's output moves one parameter of another module
+ * around its set value. Depth is the swing in slider units (-1..1) per unit of
+ * source signal, so 0.5 sweeps half the slider each way.
+ */
+export interface ModRoute { id: string; from: string; out: number; to: string; param: string; depth: number }
 /** A snapshot of parameter values placed at a point (0..1, 0..1) on the morph surface. */
 export interface Preset { id: string; x: number; y: number; values: Record<string, Record<string, number>>; label?: string }
+/**
+ * A recorded morph-cursor gesture, played back as a loop.
+ * `points` is flat: t (seconds from the start), x, y, t, x, y, …
+ */
+export interface Motion { points: number[]; duration: number; speed: number }
+/** What a MIDI control drives: a module parameter, or one axis of the morph cursor. */
+export type MidiTarget = { node: string; param: string } | { cursor: 'x' | 'y' }
+/** A MIDI CC mapped to a target. `channel` is 0–15, or -1 for any channel. */
+export interface MidiMap { cc: number; channel: number; target: MidiTarget }
 /** A title and a few lines about what the patch does and what to try. */
 export interface PatchMeta { title: string; notes: string }
 export interface PatchDoc {
   version: 1
   nodes: PatchNode[]
   connections: Connection[]
+  /** Optional so patches saved before modulation still load. */
+  mods?: ModRoute[]
   presets: Preset[]
   cursor: { x: number; y: number }
+  motion?: Motion
+  midi?: MidiMap[]
   meta?: PatchMeta
 }
 
@@ -27,14 +46,25 @@ export type PatchEvent =
   | { kind: 'connected'; conn: Connection }
   | { kind: 'disconnected'; conn: Connection }
   | { kind: 'param'; id: string; name: string; value: number }
+  | { kind: 'modAdded'; mod: ModRoute }
+  | { kind: 'modRemoved'; mod: ModRoute }
+  | { kind: 'modDepth'; mod: ModRoute }
   | { kind: 'presets' }
   | { kind: 'meta' }
+  | { kind: 'motion' }
+  | { kind: 'midi' }
 
 type Listener = (e: PatchEvent) => void
 
+export function sameTarget(a: MidiTarget, b: MidiTarget): boolean {
+  if ('cursor' in a || 'cursor' in b) return 'cursor' in a && 'cursor' in b && a.cursor === b.cursor
+  return a.node === b.node && a.param === b.param
+}
+
+const clampDepth = (d: number) => Math.min(1, Math.max(-1, Number.isFinite(d) ? d : 0))
 const uid = (prefix: string) => `${prefix}-${Math.random().toString(36).slice(2, 8)}`
 
-export const emptyDoc = (): PatchDoc => ({ version: 1, nodes: [], connections: [], presets: [], cursor: { x: 0.5, y: 0.5 } })
+export const emptyDoc = (): PatchDoc => ({ version: 1, nodes: [], connections: [], mods: [], presets: [], cursor: { x: 0.5, y: 0.5 } })
 
 export class Patch {
   doc: PatchDoc = emptyDoc()
@@ -67,6 +97,11 @@ export class Patch {
 
   removeNode(id: string) {
     for (const c of this.doc.connections.filter((c) => c.from === id || c.to === id)) this.disconnect(c.id)
+    for (const m of this.mods.filter((m) => m.from === id || m.to === id)) this.removeMod(m.id)
+    if (this.doc.midi?.some((m) => 'node' in m.target && m.target.node === id)) {
+      this.doc.midi = this.doc.midi.filter((m) => !('node' in m.target && m.target.node === id))
+      this.emit({ kind: 'midi' })
+    }
     this.doc.nodes = this.doc.nodes.filter((n) => n.id !== id)
     for (const p of this.doc.presets) delete p.values[id]
     this.emit({ kind: 'nodeRemoved', id })
@@ -97,6 +132,38 @@ export class Patch {
     if (!conn) return
     this.doc.connections = this.doc.connections.filter((c) => c.id !== id)
     this.emit({ kind: 'disconnected', conn })
+  }
+
+  // ── modulation ─────────────────────────────────────────────────────────
+
+  get mods(): ModRoute[] {
+    return (this.doc.mods ??= [])
+  }
+
+  addMod(from: string, out: number, to: string, param: string, depth = 0.3, id?: string): ModRoute | null {
+    const a = this.getNode(from)
+    const b = this.getNode(to)
+    if (!a || !b || from === to) return null
+    if (out >= spec(a.type).outputs.length || !spec(b.type).params.some((p) => p.name === param)) return null
+    if (this.mods.some((m) => m.from === from && m.out === out && m.to === to && m.param === param)) return null
+    const mod: ModRoute = { id: id ?? uid('m'), from, out, to, param, depth: clampDepth(depth) }
+    this.mods.push(mod)
+    this.emit({ kind: 'modAdded', mod })
+    return mod
+  }
+
+  setModDepth(id: string, depth: number) {
+    const mod = this.mods.find((m) => m.id === id)
+    if (!mod || mod.depth === clampDepth(depth)) return
+    mod.depth = clampDepth(depth)
+    this.emit({ kind: 'modDepth', mod })
+  }
+
+  removeMod(id: string) {
+    const mod = this.mods.find((m) => m.id === id)
+    if (!mod) return
+    this.doc.mods = this.mods.filter((m) => m.id !== id)
+    this.emit({ kind: 'modRemoved', mod })
   }
 
   setParam(id: string, name: string, value: number) {
@@ -138,6 +205,29 @@ export class Patch {
     this.doc.presets.push(preset)
     this.emit({ kind: 'presets' })
     return preset
+  }
+
+  // ── MIDI mappings ──────────────────────────────────────────────────────
+
+  get midi(): MidiMap[] {
+    return this.doc.midi ?? []
+  }
+
+  /** Map a CC to a target, replacing whatever that target was mapped to. */
+  mapMidi(cc: number, channel: number, target: MidiTarget) {
+    this.doc.midi = [...this.midi.filter((m) => !sameTarget(m.target, target)), { cc, channel, target: { ...target } }]
+    this.emit({ kind: 'midi' })
+  }
+
+  unmapMidi(target: MidiTarget) {
+    if (!this.midi.some((m) => sameTarget(m.target, target))) return
+    this.doc.midi = this.midi.filter((m) => !sameTarget(m.target, target))
+    this.emit({ kind: 'midi' })
+  }
+
+  setMotion(motion: Motion | undefined) {
+    this.doc.motion = motion ? structuredClone(motion) : undefined
+    this.emit({ kind: 'motion' })
   }
 
   setMeta(meta: PatchMeta | undefined) {
@@ -215,6 +305,8 @@ export class Patch {
     this.doc = emptyDoc()
     this.emit({ kind: 'presets' })
     this.emit({ kind: 'meta' })
+    this.emit({ kind: 'motion' })
+    this.emit({ kind: 'midi' })
   }
 
   load(doc: PatchDoc) {
@@ -227,11 +319,16 @@ export class Patch {
       }
     }
     for (const c of doc.connections ?? []) this.connect(c.from, c.out, c.to, c.in, c.id)
+    for (const m of doc.mods ?? []) this.addMod(m.from, m.out, m.to, m.param, m.depth, m.id)
     this.doc.presets = structuredClone(doc.presets ?? [])
     this.doc.cursor = { ...(doc.cursor ?? { x: 0.5, y: 0.5 }) }
     this.doc.meta = doc.meta ? { ...doc.meta } : undefined
+    this.doc.motion = doc.motion?.points?.length ? structuredClone(doc.motion) : undefined
+    this.doc.midi = (doc.midi ?? []).filter((m) => !('node' in m.target) || this.getNode(m.target.node))
     this.emit({ kind: 'presets' })
     this.emit({ kind: 'meta' })
+    this.emit({ kind: 'motion' })
+    this.emit({ kind: 'midi' })
   }
 
   serialize(): PatchDoc {

@@ -68,6 +68,22 @@ pub extern "C" fn engine_set_param(e: *mut Engine, handle: u32, index: u32, valu
     eng(e).set_param(handle, index, value, immediate != 0);
 }
 
+/// Add a modulation route or change its depth. `exp` and `steps` describe the
+/// target parameter's mapping (see [`crate::graph::ParamRange`]).
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn engine_set_mod(
+    e: *mut Engine, from: u32, out: u32, to: u32, param: u32, depth: f32, min: f32, max: f32, exp: u32, steps: u32,
+) -> u32 {
+    let range = crate::graph::ParamRange { min, max, exp: exp != 0, steps };
+    eng(e).set_mod(from, out, to, param, depth, range) as u32
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn engine_remove_mod(e: *mut Engine, from: u32, out: u32, to: u32, param: u32) {
+    eng(e).remove_mod(from, out, to, param);
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn engine_command(e: *mut Engine, handle: u32, cmd: u32, arg: f32) {
     eng(e).command(handle, cmd, arg);

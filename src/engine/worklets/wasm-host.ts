@@ -52,6 +52,12 @@ class EngineHost extends AudioWorkletProcessor {
       case 'cmd':
         x.engine_command(e, m.h, m.c, m.v)
         break
+      case 'mod':
+        x.engine_set_mod(e, m.a, m.o, m.b, m.p, m.d, m.min, m.max, m.exp ? 1 : 0, m.steps)
+        break
+      case 'unmod':
+        x.engine_remove_mod(e, m.a, m.o, m.b, m.p)
+        break
       case 'buffer': {
         const frames = m.l.length
         const ptr = x.engine_buffer_alloc(e, m.h, frames)

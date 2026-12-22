@@ -56,6 +56,7 @@ export class WasmEngine implements AudioEngine {
     this.node = node
     for (const n of this.patch.doc.nodes) this.handle({ kind: 'nodeAdded', node: n })
     for (const c of this.patch.doc.connections) this.handle({ kind: 'connected', conn: c })
+    for (const m of this.patch.mods) this.handle({ kind: 'modAdded', mod: m })
     await ctx.resume()
   }
 
@@ -121,6 +122,24 @@ export class WasmEngine implements AudioEngine {
         const b = this.handles.get(e.conn.to)
         if (a === undefined || b === undefined) return
         this.send({ op: e.kind === 'connected' ? 'connect' : 'disconnect', a, o: e.conn.out, b, i: e.conn.in })
+        break
+      }
+      case 'modAdded':
+      case 'modDepth':
+      case 'modRemoved': {
+        const a = this.handles.get(e.mod.from)
+        const b = this.handles.get(e.mod.to)
+        const type = this.types.get(e.mod.to)
+        if (a === undefined || b === undefined || !type) return
+        const params = spec(type).params
+        const p = params.findIndex((p) => p.name === e.mod.param)
+        if (p < 0) return
+        if (e.kind === 'modRemoved') return this.send({ op: 'unmod', a, o: e.mod.out, b, p })
+        const ps = params[p]
+        this.send({
+          op: 'mod', a, o: e.mod.out, b, p, d: e.mod.depth,
+          min: ps.min, max: ps.max, exp: ps.curve === 'exp', steps: ps.options?.length ?? 0,
+        })
         break
       }
       case 'param': {

@@ -29,13 +29,26 @@ npm run dev          # builds the engine, then serves http://localhost:5173
 
 ## Modules
 
-| Source | Process | Utility |
-|---|---|---|
-| Tone, Live Input, Looper (audio file) | Granulator, Feedback Delay, Filter, Ring Mod | Mixer (4→1), Output |
+| Source | Process | Modulation | Utility |
+|---|---|---|---|
+| Tone, Live Input, Looper (audio file) | Granulator, Feedback Delay, Filter, Ring Mod | LFO, Random | Mixer (4→1), Output |
 
 The master bus has a DC blocker and a limiter. Any cable can form a feedback
 loop: in the Rust engine a backward edge reads the previous 128-frame block, so
 loops don't need a delay module in them.
+
+## Playing it
+
+- **Modulation:** drag from any output onto a parameter, usually from an LFO or
+  Random module. Each route gets a depth slider under its parameter. Rust engine only.
+- **Morph recording:** press **● rec**, then drag the morph cursor once; when you
+  let go, the gesture loops. Grab the cursor to take over while it plays, and
+  change the speed from ¼× to 4×.
+- **Patch links:** **Share link** copies a URL with the whole patch packed into
+  it, so whoever opens it gets that exact patch. Looper audio files aren't included.
+- **MIDI:** the **MIDI** button asks for access, then turns on learn mode: click
+  a parameter (or a morph axis) and move a knob or fader to map it. Backspace
+  unmaps, Esc finishes. Mappings are saved with the patch.
 
 ## Examples
 
@@ -50,6 +63,7 @@ sidebar and labelled presets on the morph surface:
 | Ring-mod bells | harmonic vs inharmonic ring modulation, and tremolo at low rates |
 | Feedback howl | a self-sustaining loop with no delay module (Rust engine only) |
 | Two voices, four corners | two chains into the mixer, blended from four corner presets |
+| Movement (modulation) | LFO and Random modules moving filter, grain pitch and delay time |
 | Live granular | granulating the microphone, including freeze (use headphones) |
 
 Examples are plain data in `src/model/examples.ts`.

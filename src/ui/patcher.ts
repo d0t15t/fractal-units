@@ -1,7 +1,8 @@
 // The patch canvas: draggable module boxes, cables drawn in SVG.
-// Drag from an output dot to an input dot to connect; click a cable to remove it.
+// Drag from an output dot to an input dot to connect, or onto a parameter to
+// modulate it; click a cable to remove it.
 
-import type { Connection, Patch, PatchEvent, PatchNode } from '../model/patch'
+import type { Connection, ModRoute, Patch, PatchEvent, PatchNode } from '../model/patch'
 import { spec } from '../model/specs'
 import { formatParam, fromNorm, toNorm, type ParamSpec } from '../model/params'
 import type { AudioEngine } from '../engine/types'
@@ -25,6 +26,8 @@ export class Patcher {
   private nodeEls = new Map<string, HTMLElement>()
   private controls = new Map<string, ParamControl>() // key: `${nodeId}:${param}`
   private cables = new Map<string, SVGPathElement>()
+  private modCables = new Map<string, SVGPathElement>()
+  private modStrips = new Map<string, HTMLElement>()
 
   constructor(private root: HTMLElement, private patch: Patch, private engine: AudioEngine) {
     root.innerHTML = `<div class="canvas"><svg class="cables"></svg><div class="nodes"></div></div>`
@@ -53,6 +56,21 @@ export class Patcher {
         this.nodeEls.delete(e.id)
         for (const k of [...this.controls.keys()]) if (k.startsWith(e.id + ':')) this.controls.delete(k)
         break
+      case 'modAdded':
+        this.addMod(e.mod)
+        break
+      case 'modRemoved':
+        this.modCables.get(e.mod.id)?.remove()
+        this.modCables.delete(e.mod.id)
+        this.modStrips.get(e.mod.id)?.remove()
+        this.modStrips.delete(e.mod.id)
+        this.redrawCables(e.mod.to)
+        break
+      case 'modDepth': {
+        const strip = this.modStrips.get(e.mod.id)
+        if (strip) this.showDepth(strip, e.mod.depth)
+        break
+      }
       case 'nodeMoved': {
         const n = this.patch.getNode(e.id)
         const el = this.nodeEls.get(e.id)
@@ -113,7 +131,12 @@ export class Patcher {
   }
 
   private renderParam(node: PatchNode, p: ParamSpec): HTMLElement {
-    const row = document.createElement('label')
+    // The wrapper is the drop target for modulation; routes list under the row.
+    const wrap = document.createElement('div')
+    wrap.className = 'param-wrap'
+    wrap.dataset.node = node.id
+    wrap.dataset.param = p.name
+    const row = wrap.appendChild(document.createElement('label'))
     row.className = 'param'
     row.innerHTML = `<span class="plabel">${esc(p.label)}</span><span class="pvalue"></span>`
     const value = row.querySelector<HTMLElement>('.pvalue')!
@@ -140,8 +163,9 @@ export class Patcher {
       input = range
     }
     row.append(input)
+    wrap.appendChild(document.createElement('div')).className = 'mods'
     this.controls.set(`${node.id}:${p.name}`, { spec: p, input, value })
-    return row
+    return wrap
   }
 
   private makeDraggable(node: PatchNode, handle: HTMLElement) {
@@ -185,12 +209,17 @@ export class Patcher {
       const draft = document.createElementNS(SVG_NS, 'path')
       draft.classList.add('cable', 'draft')
       this.svg.append(draft)
+      this.canvas.classList.add('patching')
       const move = (m: PointerEvent) => draft.setAttribute('d', cablePath(start, this.toCanvas(m.clientX, m.clientY)))
       const up = (u: PointerEvent) => {
         window.removeEventListener('pointermove', move)
         draft.remove()
-        const target = document.elementFromPoint(u.clientX, u.clientY)?.closest<HTMLElement>('.port.in')
-        if (target) this.patch.connect(nodeId, index, target.dataset.node!, Number(target.dataset.index))
+        this.canvas.classList.remove('patching')
+        const hit = document.elementFromPoint(u.clientX, u.clientY)
+        const port = hit?.closest<HTMLElement>('.port.in')
+        const param = hit?.closest<HTMLElement>('.param-wrap')
+        if (port) this.patch.connect(nodeId, index, port.dataset.node!, Number(port.dataset.index))
+        else if (param) this.patch.addMod(nodeId, index, param.dataset.node!, param.dataset.param!)
       }
       window.addEventListener('pointermove', move)
       window.addEventListener('pointerup', up, { once: true })
@@ -215,5 +244,52 @@ export class Patcher {
 
   private redrawCables(nodeId: string) {
     for (const c of this.patch.doc.connections) if (c.from === nodeId || c.to === nodeId) this.drawCable(c)
+    for (const m of this.patch.mods) if (m.from === nodeId || m.to === nodeId) this.drawMod(m)
+  }
+
+  // ── modulation routes ──────────────────────────────────────────────────
+
+  private paramWrap(nodeId: string, param: string): HTMLElement | null {
+    return this.nodeEls.get(nodeId)?.querySelector<HTMLElement>(`.param-wrap[data-param="${param}"]`) ?? null
+  }
+
+  private addMod(mod: ModRoute) {
+    const wrap = this.paramWrap(mod.to, mod.param)
+    const src = this.patch.getNode(mod.from)
+    if (!wrap || !src) return
+
+    const strip = document.createElement('div')
+    strip.className = 'mod'
+    strip.innerHTML = `<span class="mname" title="Modulation depth">~ ${esc(spec(src.type).label)}</span><span class="mdepth"></span><input type="range" min="-1" max="1" step="0.01" title="Depth: drag left to invert. Double-click for none."><button class="remove" title="Remove modulation">×</button>`
+    const range = strip.querySelector<HTMLInputElement>('input')!
+    range.oninput = () => this.patch.setModDepth(mod.id, Number(range.value))
+    range.ondblclick = () => this.patch.setModDepth(mod.id, 0)
+    strip.querySelector<HTMLButtonElement>('.remove')!.onclick = () => this.patch.removeMod(mod.id)
+    this.showDepth(strip, mod.depth)
+    wrap.querySelector('.mods')!.append(strip)
+    this.modStrips.set(mod.id, strip)
+
+    const path = document.createElementNS(SVG_NS, 'path')
+    path.classList.add('cable', 'mod-cable')
+    path.addEventListener('click', () => this.patch.removeMod(mod.id))
+    path.appendChild(document.createElementNS(SVG_NS, 'title')).textContent = 'Click to remove this modulation'
+    this.svg.append(path)
+    this.modCables.set(mod.id, path)
+    // The strip made the target taller, which moves its other routes' ends too.
+    this.redrawCables(mod.to)
+  }
+
+  private showDepth(strip: HTMLElement, depth: number) {
+    strip.querySelector<HTMLInputElement>('input')!.value = String(depth)
+    strip.querySelector<HTMLElement>('.mdepth')!.textContent = `${depth > 0 ? '+' : ''}${Math.round(depth * 100)}%`
+  }
+
+  private drawMod(mod: ModRoute) {
+    const a = this.portCenter(mod.from, 'out', mod.out)
+    const row = this.paramWrap(mod.to, mod.param)?.querySelector('.param')
+    if (!a || !row) return
+    const r = row.getBoundingClientRect()
+    const b = this.toCanvas(r.left - 9, r.top + 8)
+    this.modCables.get(mod.id)?.setAttribute('d', cablePath(a, b))
   }
 }

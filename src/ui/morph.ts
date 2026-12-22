@@ -5,9 +5,19 @@ import type { Patch, Preset } from '../model/patch'
 
 const HIT = 12 // px
 
+/** Told about cursor gestures made by hand (not preset drags), e.g. to record them. */
+export interface GestureListener {
+  down(x: number, y: number): void
+  move(x: number, y: number): void
+  up(): void
+}
+
 export class MorphPad {
   private g: CanvasRenderingContext2D
   private size = 0
+  gestures: GestureListener | null = null
+  /** A recorded path to draw faintly under everything, flat x,y pairs. */
+  trail: number[] = []
 
   constructor(private canvas: HTMLCanvasElement, private patch: Patch) {
     this.g = canvas.getContext('2d')!
@@ -45,6 +55,7 @@ export class MorphPad {
       dragging = { preset: hit?.id }
       if (!hit) {
         const p = this.norm(ev)
+        this.gestures?.down(p.x, p.y)
         this.patch.setCursor(p.x, p.y)
       }
     })
@@ -52,9 +63,15 @@ export class MorphPad {
       if (!dragging) return
       const p = this.norm(ev)
       if (dragging.preset) this.patch.movePreset(dragging.preset, p.x, p.y)
-      else this.patch.setCursor(p.x, p.y)
+      else {
+        this.gestures?.move(p.x, p.y)
+        this.patch.setCursor(p.x, p.y)
+      }
     })
-    const end = () => (dragging = null)
+    const end = () => {
+      if (dragging && !dragging.preset) this.gestures?.up()
+      dragging = null
+    }
     this.canvas.addEventListener('pointerup', end)
     this.canvas.addEventListener('pointercancel', end)
   }
@@ -77,6 +94,23 @@ export class MorphPad {
       g.moveTo(0, v)
       g.lineTo(s, v)
       g.stroke()
+    }
+
+    if (this.trail.length >= 4) {
+      g.strokeStyle = ink
+      g.globalAlpha = 0.18
+      g.lineWidth = 1.5
+      g.setLineDash([3, 4])
+      g.beginPath()
+      for (let i = 0; i < this.trail.length; i += 2) {
+        const x = this.trail[i] * s
+        const y = this.trail[i + 1] * s
+        if (i) g.lineTo(x, y)
+        else g.moveTo(x, y)
+      }
+      g.stroke()
+      g.setLineDash([])
+      g.globalAlpha = 1
     }
 
     const { presets, cursor } = this.patch.doc

@@ -16,6 +16,8 @@ export interface Example {
   nodes: Record<string, { type: string; x: number; y: number; params?: Params }>
   /** [from, to, input port (default 0)]; every module here has one output. */
   cables: [string, string, number?][]
+  /** Modulation routes: [source, target, target param, depth (-1..1)]. */
+  mods?: [string, string, string, number][]
   /** Overrides of the modules' base params. A preset leaves everything else at the base. */
   presets: { label: string; x: number; y: number; set: Record<string, Params> }[]
   /** Where the morph cursor starts; defaults to the first preset. */
@@ -25,6 +27,7 @@ export interface Example {
 // Option params are indices.
 const WAVE = { sine: 0, triangle: 1, saw: 2, square: 3 }
 const MODE = { lowpass: 0, highpass: 1, bandpass: 2, notch: 3 }
+const SHAPE = { sine: 0, triangle: 1, rampUp: 2, rampDown: 3, square: 4 }
 
 // Column and row positions on the canvas.
 const C = [30, 260, 490, 720, 950]
@@ -176,6 +179,44 @@ export const EXAMPLES: Example[] = [
   },
 
   {
+    id: 'movement',
+    title: 'Movement (modulation)',
+    notes:
+      'The purple modules are modulation sources: their dotted cables move a parameter on their own. The LFO sweeps the filter, Random steps the grain pitch, and a slow smooth Random wobbles the delay time like worn tape. Each route has a depth slider under its parameter (drag left to invert, double-click for none). Morph from "drift" to "nervous": the presets change the modulators\' rates, not just the sound. Make your own route by dragging from a purple output onto any parameter. Rust engine only.',
+    nodes: {
+      tone: { type: 'tone', x: C[0], y: R[0], params: { wave: WAVE.saw, freq: 110, gain: 0.3 } },
+      filter: { type: 'filter', x: C[1], y: R[0], params: { mode: MODE.lowpass, cutoff: 700, q: 6 } },
+      gran: { type: 'granulator', x: C[2], y: R[0], params: { size: 120, density: 25, position: 0.15, spread: 0.3, jitter: 0 } },
+      delay: { type: 'delay', x: C[3], y: R[0], params: { time: 0.42, feedback: 0.55, tone: 4500, mix: 0.35 } },
+      out: { type: 'output', x: C[4], y: R[0] },
+      lfo: { type: 'lfo', x: C[0], y: R[1] - 60, params: { shape: SHAPE.sine, rate: 0.12 } },
+      steps: { type: 'random', x: C[0], y: R[1] + 80, params: { rate: 1.5, smooth: 0 } },
+      wobble: { type: 'random', x: C[0], y: R[1] + 220, params: { rate: 0.7, smooth: 1 } },
+    },
+    cables: [['tone', 'filter'], ['filter', 'gran'], ['gran', 'delay'], ['delay', 'out']],
+    mods: [
+      ['lfo', 'filter', 'cutoff', 0.35],
+      ['steps', 'gran', 'pitch', 0.125],
+      ['wobble', 'delay', 'time', 0.04],
+    ],
+    presets: [
+      { label: 'drift', x: 0.25, y: 0.3, set: { lfo: { rate: 0.08 }, steps: { rate: 0.6, smooth: 0.7 } } },
+      {
+        label: 'nervous',
+        x: 0.75,
+        y: 0.7,
+        set: {
+          lfo: { shape: SHAPE.square, rate: 5 },
+          steps: { rate: 9, smooth: 0 },
+          wobble: { rate: 4 },
+          filter: { q: 10 },
+          gran: { size: 45, density: 40 },
+        },
+      },
+    ],
+  },
+
+  {
     id: 'live-granular',
     title: 'Live granular (microphone)',
     notes:
@@ -205,6 +246,9 @@ export function loadExample(patch: Patch, ex: Example) {
   }
   for (const [from, to, inp = 0] of ex.cables) {
     if (!patch.connect(ids[from], 0, ids[to], inp)) console.warn(`[${ex.id}] could not connect ${from} → ${to}:${inp}`)
+  }
+  for (const [from, to, param, depth] of ex.mods ?? []) {
+    if (!patch.addMod(ids[from], 0, ids[to], param, depth)) console.warn(`[${ex.id}] could not modulate ${to}.${param} from ${from}`)
   }
   const keyOf = Object.fromEntries(Object.entries(ids).map(([k, id]) => [id, k]))
   for (const p of ex.presets) {

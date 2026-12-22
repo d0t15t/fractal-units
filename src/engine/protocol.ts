@@ -8,6 +8,9 @@ export type HostMessage =
   | { op: 'connect'; a: number; o: number; b: number; i: number }
   | { op: 'disconnect'; a: number; o: number; b: number; i: number }
   | { op: 'param'; h: number; p: number; v: number; imm: boolean }
+  /** Add a modulation route or change its depth; min/max/exp/steps describe the target param. */
+  | { op: 'mod'; a: number; o: number; b: number; p: number; d: number; min: number; max: number; exp: boolean; steps: number }
+  | { op: 'unmod'; a: number; o: number; b: number; p: number }
   | { op: 'cmd'; h: number; c: number; v: number }
   | { op: 'buffer'; h: number; l: Float32Array; r: Float32Array }
 
@@ -28,6 +31,8 @@ export interface EngineExports {
   engine_disconnect(e: number, a: number, o: number, b: number, i: number): void
   engine_set_param(e: number, h: number, p: number, v: number, imm: number): void
   engine_command(e: number, h: number, c: number, v: number): void
+  engine_set_mod(e: number, a: number, o: number, b: number, p: number, d: number, min: number, max: number, exp: number, steps: number): number
+  engine_remove_mod(e: number, a: number, o: number, b: number, p: number): void
   engine_buffer_alloc(e: number, h: number, frames: number): number
   engine_buffer_commit(e: number, h: number): void
   engine_describe_ptr(): number

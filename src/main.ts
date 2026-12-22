@@ -2,11 +2,14 @@ import './style.css'
 import { Patch, type PatchDoc } from './model/patch'
 import { SPECS } from './model/specs'
 import { EXAMPLES, loadExample } from './model/examples'
+import { decodePatch, encodePatch, isPatchHash } from './model/share'
 import type { AudioEngine } from './engine/types'
 import { WasmEngine } from './engine/wasmEngine'
 import { WebAudioEngine } from './engine/webAudioEngine'
 import { Patcher } from './ui/patcher'
 import { MorphPad } from './ui/morph'
+import { MotionControls } from './ui/motion'
+import { MidiControls } from './ui/midi'
 
 const STORAGE_KEY = 'fractal-units.patch'
 const OLD_STORAGE_KEY = 'loam.patch' // before the rename; read once, then dropped
@@ -19,6 +22,29 @@ const engine: AudioEngine =
 
 // Handy from the browser console while developing: app.patch.doc, app.engine, …
 if (import.meta.env.DEV) Object.assign(window, { app: { patch, engine } })
+
+let toastTimer = 0
+function toast(text: string) {
+  const t = $('#toast')
+  t.textContent = text
+  t.classList.add('show')
+  clearTimeout(toastTimer)
+  toastTimer = window.setTimeout(() => t.classList.remove('show'), 3500)
+}
+
+// A patch link (#p=…) opens that patch instead of the autosaved one.
+// Decode it now, so the start screen can say what's about to open.
+const sharedDoc: Promise<PatchDoc | null> = isPatchHash(location.hash)
+  ? decodePatch(location.hash).catch((err) => {
+      console.error('Could not read the patch link', err)
+      return null
+    })
+  : Promise.resolve(null)
+sharedDoc.then((doc) => {
+  if (!doc) return
+  $('#start-shared').hidden = false
+  $('#start-shared').textContent = `Opening a shared patch${doc.meta?.title ? `: "${doc.meta.title}"` : ''}.`
+})
 
 $('#start').addEventListener('click', async () => {
   $('#start').textContent = 'starting…'
@@ -36,11 +62,14 @@ $('#start').addEventListener('click', async () => {
 
 function boot() {
   const patcher = new Patcher($('#patcher'), patch, engine)
-  new MorphPad($<HTMLCanvasElement>('#morph'), patch)
+  const pad = new MorphPad($<HTMLCanvasElement>('#morph'), patch)
+  const motion = new MotionControls($('#motion'), patch, pad)
+  const midi = new MidiControls(patch, $<HTMLButtonElement>('#midi'), $('#midi-axes'), toast)
+  if (import.meta.env.DEV) Object.assign((window as unknown as { app: object }).app, { motion, midi })
 
   // Add-module menu, grouped by category.
   const add = $<HTMLSelectElement>('#add')
-  for (const cat of ['source', 'process', 'utility'] as const) {
+  for (const cat of ['source', 'process', 'modulation', 'utility'] as const) {
     const group = document.createElement('optgroup')
     group.label = cat
     for (const s of SPECS.filter((s) => s.category === cat)) group.append(new Option(s.label, s.type))
@@ -81,6 +110,20 @@ function boot() {
     a.click()
     URL.revokeObjectURL(a.href)
   }
+  $('#share').onclick = async () => {
+    const url = `${location.origin}${location.pathname}#${await encodePatch(patch.serialize())}`
+    const hasAudio = patch.doc.nodes.some((n) => n.type === 'player')
+    const note = hasAudio ? ' Looper audio files aren\'t included.' : ''
+    try {
+      await navigator.clipboard.writeText(url)
+      toast(`Link copied (${url.length} characters).${note}`)
+    } catch {
+      // No clipboard access: put the link where it can be copied by hand.
+      history.replaceState(null, '', url)
+      toast(`Couldn't copy automatically: the link is in the address bar.${note}`)
+    }
+  }
+
   const file = $<HTMLInputElement>('#open-file')
   $('#open').onclick = () => file.click()
   file.onchange = async () => {
@@ -119,10 +162,38 @@ function boot() {
     loadExample(patch, EXAMPLES[0])
   }
 
-  // Autosave.
+  const openShared = (doc: PatchDoc) => {
+    // Keep the previous session one step back, in case the link replaced work.
+    const current = localStorage.getItem(STORAGE_KEY)
+    if (current) localStorage.setItem(`${STORAGE_KEY}.before-link`, current)
+    patch.load(doc)
+    // Drop the fragment, so reloading keeps your edits instead of reopening the link.
+    history.replaceState(null, '', location.pathname + location.search)
+    toast(`Opened a shared patch${doc.meta?.title ? `: "${doc.meta.title}"` : ''}.`)
+  }
+  sharedDoc.then((doc) => {
+    if (doc) openShared(doc)
+    else if (isPatchHash(location.hash)) toast('That patch link could not be read.')
+  })
+  // A link pasted into this tab's address bar only changes the fragment.
+  window.addEventListener('hashchange', async () => {
+    if (!isPatchHash(location.hash)) return
+    try {
+      const doc = await decodePatch(location.hash)
+      if (!patch.doc.nodes.length || confirm('Replace the current patch with the one in this link?')) openShared(doc)
+    } catch {
+      toast('That patch link could not be read.')
+    }
+  })
+
+  // Autosave, at most every half second. (A debounce would never fire while
+  // a morph loop keeps changing the patch.)
   let timer = 0
   patch.on(() => {
-    clearTimeout(timer)
-    timer = window.setTimeout(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(patch.serialize())), 400)
+    if (timer) return
+    timer = window.setTimeout(() => {
+      timer = 0
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(patch.serialize()))
+    }, 500)
   })
 }

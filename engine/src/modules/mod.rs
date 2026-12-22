@@ -5,6 +5,7 @@
 
 mod effects;
 mod granulator;
+mod modulation;
 mod sources;
 mod utility;
 
@@ -62,6 +63,8 @@ pub const MODULES: &[ModuleInfo] = &[
     ModuleInfo { name: "ringmod", inputs: 1, outputs: 1, params: &["freq", "mix"], create: make::<effects::RingMod> },
     ModuleInfo { name: "mixer", inputs: 4, outputs: 1, params: &["g1", "g2", "g3", "g4", "master"], create: make::<utility::Mixer> },
     ModuleInfo { name: "output", inputs: 1, outputs: 0, params: &["volume"], create: make::<utility::Output> },
+    ModuleInfo { name: "lfo", inputs: 0, outputs: 1, params: &["shape", "rate"], create: make::<modulation::Lfo> },
+    ModuleInfo { name: "random", inputs: 0, outputs: 1, params: &["rate", "smooth"], create: make::<modulation::Random> },
 ];
 
 /// Player commands.

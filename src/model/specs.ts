@@ -8,7 +8,7 @@ import type { ParamSpec } from './params'
 export interface ModuleSpec {
   type: string
   label: string
-  category: 'source' | 'process' | 'utility'
+  category: 'source' | 'process' | 'utility' | 'modulation'
   inputs: string[]
   outputs: string[]
   params: ParamSpec[]
@@ -87,6 +87,21 @@ export const SPECS: ModuleSpec[] = [
   {
     type: 'output', label: 'Output', category: 'utility', inputs: ['in'], outputs: [],
     params: [{ name: 'volume', label: 'volume', min: 0, max: 1, default: 0.7 }],
+  },
+  // Modulation sources: drag from their output onto a parameter to modulate it.
+  {
+    type: 'lfo', label: 'LFO', category: 'modulation', inputs: [], outputs: ['mod'],
+    params: [
+      { name: 'shape', label: 'shape', min: 0, max: 4, default: 0, options: ['sine', 'triangle', 'ramp up', 'ramp down', 'square'] },
+      { name: 'rate', label: 'rate', min: 0.01, max: 20, default: 0.25, curve: 'exp', unit: 'Hz' },
+    ],
+  },
+  {
+    type: 'random', label: 'Random', category: 'modulation', inputs: [], outputs: ['mod'],
+    params: [
+      { name: 'rate', label: 'rate', min: 0.05, max: 30, default: 1, curve: 'exp', unit: 'Hz' },
+      { name: 'smooth', label: 'smooth', min: 0, max: 1, default: 0.5 },
+    ],
   },
 ]
 
