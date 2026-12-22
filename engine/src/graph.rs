@@ -12,6 +12,7 @@
 
 use crate::dsp::{DcBlocker, Limiter};
 use crate::modules::{self, Module, ProcessCtx, MODULES};
+use crate::telemetry::{self, EXTRA_MAX, KIND_EXTRA, KIND_PORT, PORT_RECORD, PortMeter, SCOPE_LEN};
 use crate::{BLOCK, SILENT, Stereo};
 use std::collections::VecDeque;
 
@@ -27,6 +28,8 @@ struct Node {
     outputs: Vec<Stereo>,
     /// The values the host set, before modulation.
     base: Vec<f32>,
+    /// One per output port, for the UI's meters and scopes.
+    meters: Vec<PortMeter>,
 }
 
 /// How a parameter maps to the normalised 0..1 space sliders and modulation use.
@@ -98,6 +101,10 @@ pub struct Engine {
     scratch: Vec<Stereo>,
     dc: DcBlocker,
     limiter: Limiter,
+    scope_decimation: u32,
+    /// The last telemetry report (see [`crate::telemetry`]), and room for one module's extra data.
+    report: Vec<f32>,
+    extra: Vec<f32>,
     /// Audio from the host (microphone / interface input) for the current block.
     pub input: Stereo,
     /// The master output for the current block, after the limiter.
@@ -119,6 +126,9 @@ impl Engine {
             scratch: vec![SILENT; max_inputs],
             dc: DcBlocker::new(sample_rate),
             limiter: Limiter::new(sample_rate),
+            scope_decimation: telemetry::scope_decimation(sample_rate),
+            report: Vec::new(),
+            extra: vec![0.0; EXTRA_MAX],
             input: SILENT,
             output: SILENT,
         }
@@ -141,7 +151,8 @@ impl Engine {
         let info = &MODULES[type_index as usize];
         let outputs = vec![SILENT; info.outputs];
         let base = vec![0.0; info.params.len()];
-        self.nodes[h] = Some(Node { module, type_index: type_index as usize, outputs, base });
+        let meters = vec![PortMeter::default(); info.outputs];
+        self.nodes[h] = Some(Node { module, type_index: type_index as usize, outputs, base, meters });
         self.dirty = true;
         true
     }
@@ -251,7 +262,35 @@ impl Engine {
         let mut deps = self.edges.clone();
         deps.extend(self.mods.iter().map(|m| Edge { from: m.from, out: m.out, to: m.to, inp: 0 }));
         self.order = processing_order(n, |i| self.nodes[i].is_some(), &deps);
+        // Room for a full report, so `telemetry` never allocates on the audio thread.
+        let room: usize = self.nodes.iter().flatten().map(|nd| nd.meters.len() * PORT_RECORD + 3 + EXTRA_MAX).sum();
+        self.report.reserve(room.saturating_sub(self.report.len()));
         self.dirty = false;
+    }
+
+    /// The report `telemetry` last built.
+    pub fn last_report(&self) -> &[f32] {
+        &self.report
+    }
+
+    /// Levels, scopes and module data since the last call (layout in
+    /// [`crate::telemetry`]). Resets the meters' peaks.
+    pub fn telemetry(&mut self) -> &[f32] {
+        let Engine { nodes, report, extra, .. } = self;
+        report.clear();
+        for (h, node) in nodes.iter_mut().enumerate() {
+            let Some(node) = node else { continue };
+            for (port, meter) in node.meters.iter_mut().enumerate() {
+                report.extend_from_slice(&[h as f32, KIND_PORT, (3 + SCOPE_LEN) as f32, port as f32]);
+                meter.report(report);
+            }
+            let n = node.module.telemetry(extra).min(EXTRA_MAX);
+            if n > 0 {
+                report.extend_from_slice(&[h as f32, KIND_EXTRA, n as f32]);
+                report.extend_from_slice(&extra[..n]);
+            }
+        }
+        report
     }
 
     /// Render one block of up to [`BLOCK`] frames from `self.input` into `self.output`.
@@ -261,7 +300,7 @@ impl Engine {
             self.rebuild();
         }
         let mut master = SILENT;
-        let Engine { nodes, order, incoming, mods, mods_in, scratch, input, sample_rate, .. } = self;
+        let Engine { nodes, order, incoming, mods, mods_in, scratch, input, sample_rate, scope_decimation, .. } = self;
         for &i in order.iter() {
             let n_in = match &nodes[i] {
                 Some(n) => MODULES[n.type_index].inputs,
@@ -294,6 +333,9 @@ impl Engine {
                 for x in ch[..frames].iter_mut() {
                     *x = if x.is_finite() { x.clamp(-OUTPUT_CEILING, OUTPUT_CEILING) } else { 0.0 };
                 }
+            }
+            for (meter, out) in node.meters.iter_mut().zip(node.outputs.iter()) {
+                meter.update(out, frames, *scope_decimation);
             }
         }
         self.dc.process(&mut master, frames);
@@ -552,5 +594,41 @@ mod tests {
     fn skips_removed_nodes() {
         let edges = [edge(0, 2)];
         assert_eq!(processing_order(3, |i| i != 1, &edges), vec![0, 2]);
+    }
+
+    #[test]
+    fn telemetry_reports_each_output_port() {
+        let mut e = Engine::new(48_000.0);
+        e.add_node(1, type_of("tone"));
+        e.add_node(2, type_of("output"));
+        e.add_node(3, type_of("granulator"));
+        e.connect(1, 0, 2, 0);
+        e.set_param(1, 2, 0.5, true); // tone gain
+        for _ in 0..20 {
+            e.process(BLOCK);
+        }
+        let r = e.telemetry().to_vec();
+        let mut ports = Vec::new();
+        let mut extras = Vec::new();
+        let mut i = 0;
+        while i < r.len() {
+            let (h, kind, len) = (r[i] as u32, r[i + 1], r[i + 2] as usize);
+            let payload = &r[i + 3..i + 3 + len];
+            if kind == KIND_PORT {
+                ports.push((h, payload[0] as u32, payload[1], payload[2]));
+            } else {
+                extras.push(h);
+            }
+            i += 3 + len;
+        }
+        assert_eq!(i, r.len());
+        // Tone and granulator have one output each; Output has none.
+        assert_eq!(ports.iter().map(|p| (p.0, p.1)).collect::<Vec<_>>(), vec![(1, 0), (3, 0)]);
+        let (_, _, peak, rms) = ports[0];
+        assert!(peak > 0.3 && rms > 0.1, "tone peak {peak} rms {rms}");
+        assert_eq!(extras, vec![3], "only the granulator reports extra data");
+        // Peaks reset after a report.
+        let again = e.telemetry().to_vec();
+        assert_eq!(again[4], 0.0);
     }
 }

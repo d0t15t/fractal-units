@@ -8,6 +8,7 @@ pub mod dsp;
 pub mod ffi;
 pub mod graph;
 pub mod modules;
+pub mod telemetry;
 
 /// Frames per processing block. Matches the Web Audio render quantum.
 pub const BLOCK: usize = 128;

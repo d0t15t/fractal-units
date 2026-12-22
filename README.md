@@ -55,6 +55,12 @@ loops don't need a delay module in them.
 - **MIDI:** the **MIDI** button asks for access, then turns on learn mode: click
   a parameter (or a morph axis) and move a knob or fader to map it. Backspace
   unmaps, Esc finishes. Mappings are saved with the patch.
+- **Seeing the sound** (Rust engine): every output port has a level meter (it
+  turns amber near full scale and red above it), long enough cables carry a
+  small scope (**Scopes** turns them off), and pointing at any output or cable
+  shows a larger scope with its level. Each Granulator draws its grains: time
+  runs right to left from now, height is stereo position, and the shaded band
+  is where new grains start.
 
 ## Examples
 

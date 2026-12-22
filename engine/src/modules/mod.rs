@@ -32,6 +32,12 @@ pub trait Module: Send {
         None
     }
     fn buffer_commit(&mut self) {}
+    /// Module-specific data for the UI, written into `out`; returns how many
+    /// values it wrote. Called a few dozen times a second, never allocates;
+    /// it may reset what it accumulates between calls.
+    fn telemetry(&mut self, _out: &mut [f32]) -> usize {
+        0
+    }
 }
 
 pub trait New {

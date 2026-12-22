@@ -8,6 +8,8 @@ use std::f32::consts::TAU;
 
 const BUFFER_SECONDS: f32 = 12.0;
 const MAX_GRAINS: usize = 96;
+/// Grains that ended since the last telemetry report, kept for the UI.
+const MAX_ENDED: usize = 48;
 
 const SIZE: usize = 0;
 const DENSITY: usize = 1;
@@ -36,6 +38,9 @@ pub struct Granulator {
     write: usize,
     countdown: f32,
     grains: [Grain; MAX_GRAINS],
+    /// `(seconds behind the write head, pan)` of grains that ended since the last report.
+    ended: [(f32, f32); MAX_ENDED],
+    ended_n: usize,
     rng: Rng,
     p: [f32; 9],
 }
@@ -48,6 +53,8 @@ impl New for Granulator {
             write: 0,
             countdown: 0.0,
             grains: [Grain::default(); MAX_GRAINS],
+            ended: [(0.0, 0.0); MAX_ENDED],
+            ended_n: 0,
             rng: Rng::new(0x9E37_79B9),
             p: [80.0, 20.0, 0.1, 0.3, 0.0, 0.0, 0.8, 0.0, 1.0],
         }
@@ -102,6 +109,11 @@ impl Module for Granulator {
                 g.age += 1;
                 if g.age >= g.len {
                     g.active = false;
+                    if self.ended_n < MAX_ENDED {
+                        let behind = (self.write as f64 - g.pos).rem_euclid(blen as f64) as f32 / self.sr;
+                        self.ended[self.ended_n] = (behind, pan_of(g));
+                        self.ended_n += 1;
+                    }
                 }
             }
 
@@ -115,12 +127,78 @@ impl Module for Granulator {
             *p = v;
         }
     }
+
+    /// `[live count, per live grain: seconds behind the write head, progress 0..1, pan 0..1,
+    ///   ended count, per grain that ended since the last report: seconds behind, pan]`.
+    /// Short, sparse grains often live and die between two reports; the ended
+    /// list lets the UI show them anyway.
+    fn telemetry(&mut self, out: &mut [f32]) -> usize {
+        let blen = self.buf.len() as f64;
+        let room = out.len().saturating_sub(2 + 2 * MAX_ENDED);
+        let mut n = 1;
+        for g in self.grains.iter().filter(|g| g.active) {
+            if n + 3 > room {
+                break;
+            }
+            out[n] = (self.write as f64 - g.pos).rem_euclid(blen) as f32 / self.sr;
+            out[n + 1] = g.age as f32 / g.len.max(1) as f32;
+            out[n + 2] = pan_of(g);
+            n += 3;
+        }
+        out[0] = ((n - 1) / 3) as f32;
+        out[n] = self.ended_n as f32;
+        n += 1;
+        for &(behind, pan) in &self.ended[..self.ended_n] {
+            out[n] = behind;
+            out[n + 1] = pan;
+            n += 2;
+        }
+        self.ended_n = 0;
+        n
+    }
+}
+
+/// Undoes [`pan`]: 0 is left, 1 is right.
+fn pan_of(g: &Grain) -> f32 {
+    g.gr.atan2(g.gl) / std::f32::consts::FRAC_PI_2
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{BLOCK, SILENT};
+
+    #[test]
+    fn reports_live_grains() {
+        let sr = 48_000.0;
+        let mut g = Granulator::new(sr);
+        g.set_param(SIZE, 200.0, true);
+        g.set_param(DENSITY, 50.0, true);
+        g.set_param(POSITION, 0.5, true);
+        g.set_param(SPREAD, 0.0, true);
+        let mut out = [SILENT];
+        let mut master = SILENT;
+        for _ in 0..200 {
+            let mut ctx = ProcessCtx { sample_rate: sr, frames: BLOCK, host_in: &SILENT, master: &mut master };
+            g.process(&mut ctx, &[SILENT], &mut out);
+        }
+        let mut t = [0.0f32; 512];
+        let n = g.telemetry(&mut t);
+        let count = t[0] as usize;
+        let ended = t[1 + 3 * count] as usize;
+        assert_eq!(n, 2 + 3 * count + 2 * ended);
+        // 0.53 s at 50 grains/s spawns about 26; minus the ~10 still playing, about 16 have ended.
+        assert!((8..=26).contains(&ended), "{ended} ended");
+        assert_eq!(g.telemetry(&mut t), 2 + 3 * t[0] as usize, "a report clears the ended list");
+        // 50 grains/s of 0.2 s each: about 10 alive at once.
+        assert!((4..=20).contains(&count), "{count} grains");
+        for k in 0..count {
+            let (behind, progress, pan) = (t[1 + 3 * k], t[2 + 3 * k], t[3 + 3 * k]);
+            // Each grain starts 0.5 s back and falls further behind as it plays (at rate 1 it keeps pace).
+            assert!((0.49..=0.51).contains(&behind), "behind {behind}");
+            assert!((0.0..=1.0).contains(&progress) && (0.0..=1.0).contains(&pan));
+        }
+    }
 
     #[test]
     fn granulates_a_sine_without_blowing_up() {

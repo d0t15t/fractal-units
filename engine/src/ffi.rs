@@ -103,6 +103,18 @@ pub extern "C" fn engine_buffer_commit(e: *mut Engine, handle: u32) {
     eng(e).buffer_commit(handle);
 }
 
+/// Build a telemetry report and return its length in floats; read it from
+/// [`engine_telemetry_ptr`] (call this first: it may move the report).
+#[unsafe(no_mangle)]
+pub extern "C" fn engine_telemetry(e: *mut Engine) -> u32 {
+    eng(e).telemetry().len() as u32
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn engine_telemetry_ptr(e: *mut Engine) -> *const f32 {
+    eng(e).last_report().as_ptr()
+}
+
 static DESCRIBE: OnceLock<String> = OnceLock::new();
 
 /// UTF-8 JSON describing every module type: name, port counts, param names in index order.

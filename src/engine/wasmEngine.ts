@@ -5,7 +5,8 @@
 import type { Patch, PatchEvent } from '../model/patch'
 import { SPECS, spec } from '../model/specs'
 import type { AudioEngine } from './types'
-import { CMD_PLAY, type EngineExports, type HostMessage, type ModuleDescription } from './protocol'
+import { CMD_PLAY, type EngineExports, type HostMessage, type HostReply, type ModuleDescription } from './protocol'
+import { Telemetry } from './telemetry'
 import hostUrl from './worklets/wasm-host.ts?worker&url'
 import wasmUrl from './wasm/fractal_units_engine.wasm?url'
 
@@ -21,6 +22,8 @@ export class WasmEngine implements AudioEngine {
   private ctx: AudioContext | null = null
   private node: AudioWorkletNode | null = null
   private handles = new Map<string, number>()
+  private ids = new Map<number, string>() // handle → node id
+  readonly telemetry = new Telemetry()
   private types = new Map<string, string>() // node id → module type
   private nextHandle = 1
   private typeIndex = new Map<string, number>()
@@ -58,7 +61,11 @@ export class WasmEngine implements AudioEngine {
       outputChannelCount: [2],
       processorOptions: { wasm: bytes },
     })
-    node.port.onmessage = (ev) => ev.data?.error && console.error('[engine]', ev.data.error)
+    node.port.onmessage = (ev: MessageEvent<HostReply>) => {
+      const m = ev.data
+      if ('telemetry' in m) this.telemetry.update(m.telemetry, (h) => this.ids.get(h))
+      else if (m.error) console.error('[engine]', m.error)
+    }
     node.connect(ctx.destination)
     this.ctx = ctx
     this.node = node
@@ -110,6 +117,7 @@ export class WasmEngine implements AudioEngine {
         const t = this.typeIndex.get(e.node.type)
         if (t === undefined) return console.warn(`No engine implementation for ${e.node.type}`)
         this.handles.set(e.node.id, h)
+        this.ids.set(h, e.node.id)
         this.types.set(e.node.id, e.node.type)
         this.send({ op: 'add', h, t })
         spec(e.node.type).params.forEach((p, i) => this.send({ op: 'param', h, p: i, v: e.node.params[p.name], imm: true }))
@@ -118,7 +126,10 @@ export class WasmEngine implements AudioEngine {
       }
       case 'nodeRemoved': {
         const h = this.handles.get(e.id)
-        if (h !== undefined) this.send({ op: 'remove', h })
+        if (h !== undefined) {
+          this.send({ op: 'remove', h })
+          this.ids.delete(h)
+        }
         this.handles.delete(e.id)
         this.types.delete(e.id)
         this.releaseMic(e.id)

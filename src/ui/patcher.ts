@@ -7,8 +7,8 @@ import { spec } from '../model/specs'
 import { formatParam, fromNorm, toNorm, type ParamSpec } from '../model/params'
 import type { AudioEngine } from '../engine/types'
 
-const SVG_NS = 'http://www.w3.org/2000/svg'
-type Point = { x: number; y: number }
+export const SVG_NS = 'http://www.w3.org/2000/svg'
+export type Point = { x: number; y: number }
 
 function cablePath(a: Point, b: Point): string {
   const dx = Math.max(40, Math.abs(b.x - a.x) / 2)
@@ -26,6 +26,7 @@ export class Patcher {
   private nodeEls = new Map<string, HTMLElement>()
   private controls = new Map<string, ParamControl>() // key: `${nodeId}:${param}`
   private cables = new Map<string, SVGPathElement>()
+  private ends = new Map<string, [Point, Point]>() // cable id → its two ends
   private modCables = new Map<string, SVGPathElement>()
   private modStrips = new Map<string, HTMLElement>()
 
@@ -35,6 +36,24 @@ export class Patcher {
     this.svg = root.querySelector('.cables')!
     this.layer = root.querySelector('.nodes')!
     patch.on((e) => this.handle(e))
+  }
+
+  /** The SVG layer the cables are drawn in, for overlays (scopes). */
+  get cableLayer(): SVGSVGElement {
+    return this.svg
+  }
+
+  nodeElement(id: string): HTMLElement | undefined {
+    return this.nodeEls.get(id)
+  }
+
+  cableElement(id: string): SVGPathElement | undefined {
+    return this.cables.get(id)
+  }
+
+  /** Where a cable starts and ends, in canvas coordinates. */
+  cableEnds(id: string): [Point, Point] | undefined {
+    return this.ends.get(id)
   }
 
   /** A sensible spot for a newly added module: the middle of what's visible. */
@@ -87,6 +106,7 @@ export class Patcher {
       case 'disconnected':
         this.cables.get(e.conn.id)?.remove()
         this.cables.delete(e.conn.id)
+        this.ends.delete(e.conn.id)
         break
       case 'param': {
         const c = this.controls.get(`${e.id}:${e.name}`)
@@ -229,6 +249,8 @@ export class Patcher {
   private addCable(conn: Connection) {
     const path = document.createElementNS(SVG_NS, 'path')
     path.classList.add('cable')
+    path.dataset.from = conn.from
+    path.dataset.out = String(conn.out)
     path.addEventListener('click', () => this.patch.disconnect(conn.id))
     path.appendChild(document.createElementNS(SVG_NS, 'title')).textContent = 'Click to disconnect'
     this.svg.append(path)
@@ -239,7 +261,9 @@ export class Patcher {
   private drawCable(conn: Connection) {
     const a = this.portCenter(conn.from, 'out', conn.out)
     const b = this.portCenter(conn.to, 'in', conn.in)
-    if (a && b) this.cables.get(conn.id)?.setAttribute('d', cablePath(a, b))
+    if (!a || !b) return
+    this.cables.get(conn.id)?.setAttribute('d', cablePath(a, b))
+    this.ends.set(conn.id, [a, b])
   }
 
   private redrawCables(nodeId: string) {

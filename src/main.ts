@@ -8,6 +8,7 @@ import type { AudioEngine } from './engine/types'
 import { WasmEngine } from './engine/wasmEngine'
 import { WebAudioEngine } from './engine/webAudioEngine'
 import { Patcher } from './ui/patcher'
+import { Visuals } from './ui/visuals'
 import { MorphPad } from './ui/morph'
 import { MotionControls } from './ui/motion'
 import { MidiControls } from './ui/midi'
@@ -67,6 +68,7 @@ $('#start').addEventListener('click', async () => {
 
 function boot() {
   const patcher = new Patcher($('#patcher'), patch, engine)
+  new Visuals(patch, patcher, engine, $<HTMLButtonElement>('#scopes'))
   const pad = new MorphPad($<HTMLCanvasElement>('#morph'), patch)
   const motion = new MotionControls($('#motion'), patch, pad)
   const physics = new CursorPhysics($('#physics'), patch, pad, () => motion.playing)
