@@ -1,4 +1,5 @@
 import './style.css'
+import { version } from '../package.json'
 import { Patch, type PatchDoc } from './model/patch'
 import { SPECS } from './model/specs'
 import { EXAMPLES, loadExample } from './model/examples'
@@ -47,6 +48,8 @@ sharedDoc.then((doc) => {
   $('#start-shared').hidden = false
   $('#start-shared').textContent = `Opening a shared patch${doc.meta?.title ? `: "${doc.meta.title}"` : ''}.`
 })
+
+$('#version').textContent = `v${version}`
 
 $('#start').addEventListener('click', async () => {
   $('#start').textContent = 'starting…'
