@@ -1,3 +1,6 @@
+/* Space Grotesk, for the name only (SIL Open Font License: src/assets/fonts/OFL.txt). */
+@font-face { font-family: 'Space Grotesk'; src: url('./assets/fonts/SpaceGrotesk.woff2') format('woff2'); font-weight: 300 700; font-display: swap; }
+
 :root {
   --bg: #15130f;
   --panel: #1f1c17;
@@ -28,7 +31,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 #toolbar { flex-wrap: wrap; row-gap: 6px; }
 #toolbar > * { white-space: nowrap; flex-shrink: 0; }
 #examples { width: 120px; }
-.logo { font-weight: 700; letter-spacing: 0.08em; color: var(--accent); margin-right: 10px; font-size: 14px; }
+.logo { display: inline-flex; align-items: center; gap: 7px; font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif; font-weight: 600; letter-spacing: 0.02em; color: var(--accent); margin-right: 10px; font-size: 16px; }
+.logo img { display: block; }
 .sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
 .spacer { flex: 1; }
 .power { border-color: var(--source); }
@@ -114,7 +118,8 @@ input[type='range'] { accent-color: var(--cat, var(--accent)); height: 14px; }
 .hints b { color: var(--ink); font-weight: 600; }
 
 #start-overlay { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(15,13,10,0.92); text-align: center; z-index: 10; }
-#start-overlay h1 { margin: 0; font-size: 48px; letter-spacing: 0.1em; color: var(--accent); }
+#start-overlay h1 { margin: 0; font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif; font-size: 52px; font-weight: 600; letter-spacing: 0.01em; color: var(--accent); }
+#start-overlay .mark { display: block; margin: 0 auto 6px; }
 #start-overlay p { color: var(--muted); }
 #start-overlay .small { font-size: 11px; }
 #start { font-size: 15px; padding: 10px 22px; border-color: var(--accent); }

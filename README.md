@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo/banner.svg" alt="Fractal Units: a modular instrument for granular and feedback sound" width="720"></p>
+
 # Fractal Units
 
 **Try it: https://d0t15t.github.io/fractal-units/** (desktop Chrome, Edge or Firefox; turn your volume down first)
@@ -91,6 +93,8 @@ src/engine/    engines that follow patch events
   worklets/wasm-host.ts  runs the WASM engine on the audio thread
   webAudioEngine.ts  the original Web Audio engine
 engine/        the Rust crate: graph, modules, C ABI for the worklet
+public/        logo, favicons and the link preview image (generated)
+docs/logo/     the logo: guide, generator script, README banner
 ```
 
 The UI never touches audio. It changes the `Patch`, and the engine follows its
