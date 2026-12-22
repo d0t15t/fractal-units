@@ -7,6 +7,7 @@ import { SPECS, spec } from '../model/specs'
 import type { AudioEngine } from './types'
 import { CMD_PLAY, type EngineExports, type HostMessage, type HostReply, type ModuleDescription } from './protocol'
 import { Telemetry } from './telemetry'
+import { loadSample } from './samples'
 import hostUrl from './worklets/wasm-host.ts?worker&url'
 import wasmUrl from './wasm/fractal_units_engine.wasm?url'
 
@@ -32,6 +33,11 @@ export class WasmEngine implements AudioEngine {
   private mic: { stream: MediaStream; src: MediaStreamAudioSourceNode } | null = null
   private micStatus = 'asking for microphone…'
   private micLabels = new Map<string, HTMLElement>()
+
+  /** Loopers with audio, Loopers playing, and their buttons' refresh functions. */
+  private loaded = new Set<string>()
+  private playing = new Set<string>()
+  private playerButtons = new Map<string, () => void>()
 
   constructor(private patch: Patch) {
     patch.on((e) => this.handle(e))
@@ -122,8 +128,12 @@ export class WasmEngine implements AudioEngine {
         this.send({ op: 'add', h, t })
         spec(e.node.type).params.forEach((p, i) => this.send({ op: 'param', h, p: i, v: e.node.params[p.name], imm: true }))
         if (e.node.type === 'input') this.useMic(e.node.id)
+        if (e.node.type === 'player' && e.node.sample) this.loadSample(e.node.id)
         break
       }
+      case 'sample':
+        this.loadSample(e.id)
+        break
       case 'nodeRemoved': {
         const h = this.handles.get(e.id)
         if (h !== undefined) {
@@ -133,6 +143,9 @@ export class WasmEngine implements AudioEngine {
         this.handles.delete(e.id)
         this.types.delete(e.id)
         this.releaseMic(e.id)
+        this.loaded.delete(e.id)
+        this.playing.delete(e.id)
+        this.playerButtons.delete(e.id)
         break
       }
       case 'connected':
@@ -213,44 +226,44 @@ export class WasmEngine implements AudioEngine {
   }
 
   private mountPlayer(id: string, host: HTMLElement) {
-    let loaded = false
-    let playing = false
-    const pick = el('label', 'file')
-    const name = pick.appendChild(el('span', '', 'load audio…'))
-    const input = pick.appendChild(el('input', ''))
-    input.type = 'file'
-    input.accept = 'audio/*'
     const btn = el('button', 'small', 'play')
     const refresh = () => {
-      btn.textContent = playing ? 'stop' : 'play'
-      btn.disabled = !loaded
+      btn.textContent = this.playing.has(id) ? 'stop' : 'play'
+      btn.disabled = !this.loaded.has(id)
     }
-    input.onchange = async () => {
-      const f = input.files?.[0]
-      const h = this.handles.get(id)
-      if (!f || !this.ctx || h === undefined) return
-      name.textContent = 'decoding…'
-      try {
-        // Decoding at the context's rate means the engine needs no resampling.
-        const buf = await this.ctx.decodeAudioData(await f.arrayBuffer())
-        const l = buf.getChannelData(0).slice()
-        const r = (buf.numberOfChannels > 1 ? buf.getChannelData(1) : buf.getChannelData(0)).slice()
-        this.send({ op: 'buffer', h, l, r }, [l.buffer, r.buffer])
-        name.textContent = f.name
-        loaded = playing = true
-      } catch {
-        name.textContent = 'could not decode file'
-      }
-      refresh()
-    }
+    this.playerButtons.set(id, refresh)
     btn.onclick = () => {
       const h = this.handles.get(id)
       if (h === undefined) return
-      playing = !playing
+      const playing = !this.playing.has(id)
+      if (playing) this.playing.add(id)
+      else this.playing.delete(id)
       this.send({ op: 'cmd', h, c: CMD_PLAY, v: playing ? 1 : 0 })
       refresh()
     }
-    host.append(pick, btn)
+    host.append(btn)
     refresh()
   }
+
+  /** Decode a Looper's audio and hand it to the engine, which starts playing it. */
+  private loadSample(id: string) {
+    const node = this.patch.getNode(id)
+    if (!this.ctx || !node) return
+    loadSample(this.ctx, id, node.sample, (buf) => {
+      const h = this.handles.get(id)
+      if (h === undefined) return
+      const l = buf ? buf.getChannelData(0).slice() : new Float32Array(0)
+      const r = buf ? (buf.numberOfChannels > 1 ? buf.getChannelData(1) : buf.getChannelData(0)).slice() : new Float32Array(0)
+      this.send({ op: 'buffer', h, l, r }, [l.buffer, r.buffer])
+      if (buf) {
+        this.loaded.add(id)
+        this.playing.add(id)
+      } else {
+        this.loaded.delete(id)
+        this.playing.delete(id)
+      }
+      this.playerButtons.get(id)?.()
+    })
+  }
+
 }

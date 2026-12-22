@@ -92,12 +92,16 @@ pub struct Engine {
     nodes: Vec<Option<Node>>,
     edges: Vec<Edge>,
     mods: Vec<ModRoute>,
-    /// Rebuilt from `edges` and `mods` whenever the topology changes.
+    /// Rebuilt from `edges` and `mods` by every topology change (never inside
+    /// `process`), reusing their memory.
     order: Vec<usize>,
     incoming: Vec<Vec<Edge>>,
     /// Indices into `mods`, per target node.
     mods_in: Vec<Vec<usize>>,
-    dirty: bool,
+    planner: Planner,
+    /// Removed nodes wait here so `process` never frees memory; the host
+    /// empties it with [`Engine::collect_garbage`] outside the render call.
+    graveyard: Vec<Node>,
     scratch: Vec<Stereo>,
     dc: DcBlocker,
     limiter: Limiter,
@@ -122,7 +126,8 @@ impl Engine {
             order: Vec::new(),
             incoming: Vec::new(),
             mods_in: Vec::new(),
-            dirty: false,
+            planner: Planner::default(),
+            graveyard: Vec::new(),
             scratch: vec![SILENT; max_inputs],
             dc: DcBlocker::new(sample_rate),
             limiter: Limiter::new(sample_rate),
@@ -152,19 +157,21 @@ impl Engine {
         let outputs = vec![SILENT; info.outputs];
         let base = vec![0.0; info.params.len()];
         let meters = vec![PortMeter::default(); info.outputs];
-        self.nodes[h] = Some(Node { module, type_index: type_index as usize, outputs, base, meters });
-        self.dirty = true;
+        if let Some(old) = self.nodes[h].replace(Node { module, type_index: type_index as usize, outputs, base, meters }) {
+            self.graveyard.push(old);
+        }
+        self.rebuild();
         true
     }
 
     pub fn remove_node(&mut self, handle: u32) {
         let h = handle as usize;
-        if let Some(slot) = self.nodes.get_mut(h) {
-            *slot = None;
+        if let Some(old) = self.nodes.get_mut(h).and_then(Option::take) {
+            self.graveyard.push(old);
         }
         self.edges.retain(|e| e.from != h && e.to != h);
         self.mods.retain(|m| m.from != h && m.to != h);
-        self.dirty = true;
+        self.rebuild();
     }
 
     pub fn connect(&mut self, from: u32, out: u32, to: u32, inp: u32) -> bool {
@@ -175,14 +182,14 @@ impl Engine {
             return false;
         }
         self.edges.push(e);
-        self.dirty = true;
+        self.rebuild();
         true
     }
 
     pub fn disconnect(&mut self, from: u32, out: u32, to: u32, inp: u32) {
         let e = Edge { from: from as usize, out: out as usize, to: to as usize, inp: inp as usize };
         self.edges.retain(|x| *x != e);
-        self.dirty = true;
+        self.rebuild();
     }
 
     pub fn set_param(&mut self, handle: u32, index: u32, value: f32, immediate: bool) {
@@ -210,7 +217,7 @@ impl Engine {
             return true;
         }
         self.mods.push(ModRoute { from, out, to, param, depth, range });
-        self.dirty = true;
+        self.rebuild();
         true
     }
 
@@ -221,7 +228,7 @@ impl Engine {
         if self.mods.len() == before {
             return;
         }
-        self.dirty = true;
+        self.rebuild();
         // Put the parameter back where the host left it.
         if let Some(n) = self.node_mut(to) {
             if let Some(&b) = n.base.get(key.3) {
@@ -248,24 +255,37 @@ impl Engine {
         }
     }
 
+    /// Drop the nodes removed since the last call. `process` never frees
+    /// memory; a native host calls this off the audio thread.
+    pub fn collect_garbage(&mut self) {
+        self.graveyard.clear();
+    }
+
+    /// Recompute who feeds whom and the processing order. Runs on every
+    /// topology change, reusing its buffers: it only allocates when the graph
+    /// grows beyond anything it has held before.
     fn rebuild(&mut self) {
         let n = self.nodes.len();
-        self.incoming = vec![Vec::new(); n];
+        self.incoming.resize_with(n, Vec::new);
+        self.incoming.iter_mut().for_each(Vec::clear);
         for e in &self.edges {
             self.incoming[e.to].push(*e);
         }
-        self.mods_in = vec![Vec::new(); n];
+        self.mods_in.resize_with(n, Vec::new);
+        self.mods_in.iter_mut().for_each(Vec::clear);
         for (k, m) in self.mods.iter().enumerate() {
             self.mods_in[m.to].push(k);
         }
         // A modulation source runs before its target where the graph allows.
-        let mut deps = self.edges.clone();
+        let deps = &mut self.planner.deps;
+        deps.clear();
+        deps.extend_from_slice(&self.edges);
         deps.extend(self.mods.iter().map(|m| Edge { from: m.from, out: m.out, to: m.to, inp: 0 }));
-        self.order = processing_order(n, |i| self.nodes[i].is_some(), &deps);
+        let nodes = &self.nodes;
+        self.planner.order(n, |i| nodes[i].is_some(), &mut self.order);
         // Room for a full report, so `telemetry` never allocates on the audio thread.
         let room: usize = self.nodes.iter().flatten().map(|nd| nd.meters.len() * PORT_RECORD + 3 + EXTRA_MAX).sum();
         self.report.reserve(room.saturating_sub(self.report.len()));
-        self.dirty = false;
     }
 
     /// The report `telemetry` last built.
@@ -296,9 +316,6 @@ impl Engine {
     /// Render one block of up to [`BLOCK`] frames from `self.input` into `self.output`.
     pub fn process(&mut self, frames: usize) {
         let frames = frames.min(BLOCK);
-        if self.dirty {
-            self.rebuild();
-        }
         let mut master = SILENT;
         let Engine { nodes, order, incoming, mods, mods_in, scratch, input, sample_rate, scope_decimation, .. } = self;
         for &i in order.iter() {
@@ -364,50 +381,81 @@ fn apply_mods(nodes: &mut [Option<Node>], mods: &[ModRoute], routes: &[usize], i
     }
 }
 
-/// Topological order of the live nodes. Where cycles make that impossible,
-/// the node with the fewest unprocessed inputs goes next, and its backward
-/// edges read the previous block.
+/// [`Planner::order`] with fresh scratch space, for tests.
+#[cfg(test)]
 fn processing_order(n: usize, alive: impl Fn(usize) -> bool, edges: &[Edge]) -> Vec<usize> {
-    let mut indeg = vec![0usize; n];
-    let mut outgoing = vec![Vec::new(); n];
-    for e in edges {
-        if e.from != e.to && alive(e.from) && alive(e.to) {
-            indeg[e.to] += 1;
-            outgoing[e.from].push(e.to);
-        }
-    }
-    let live: Vec<usize> = (0..n).filter(|&i| alive(i)).collect();
-    let mut done = vec![false; n];
-    let mut queued = vec![false; n];
-    let mut queue: VecDeque<usize> = VecDeque::new();
-    for &i in &live {
-        if indeg[i] == 0 {
-            queue.push_back(i);
-            queued[i] = true;
-        }
-    }
-    let mut order = Vec::with_capacity(live.len());
-    while order.len() < live.len() {
-        let i = match queue.pop_front() {
-            Some(i) => i,
-            None => {
-                // Stuck in a cycle: break it at the least-blocked node.
-                let i = *live.iter().filter(|&&i| !done[i] && !queued[i]).min_by_key(|&&i| indeg[i]).expect("unvisited node");
-                queued[i] = true;
-                i
-            }
-        };
-        done[i] = true;
-        order.push(i);
-        for &j in &outgoing[i] {
-            indeg[j] = indeg[j].saturating_sub(1);
-            if indeg[j] == 0 && !queued[j] {
-                queue.push_back(j);
-                queued[j] = true;
-            }
-        }
-    }
+    let mut planner = Planner::default();
+    planner.deps.extend_from_slice(edges);
+    let mut order = Vec::new();
+    planner.order(n, alive, &mut order);
     order
+}
+
+/// Scratch space for working out the processing order, kept between rebuilds
+/// so they reuse memory.
+#[derive(Default)]
+struct Planner {
+    /// The edges to order by: audio cables plus modulation routes.
+    deps: Vec<Edge>,
+    indeg: Vec<usize>,
+    outgoing: Vec<Vec<usize>>,
+    live: Vec<usize>,
+    done: Vec<bool>,
+    queued: Vec<bool>,
+    queue: VecDeque<usize>,
+}
+
+impl Planner {
+    /// Topological order of the live nodes into `order`. Where cycles make that
+    /// impossible, a cycle is broken at its least-blocked node; the edges that
+    /// then point backwards read the previous block.
+    fn order(&mut self, n: usize, alive: impl Fn(usize) -> bool, order: &mut Vec<usize>) {
+        let Planner { deps, indeg, outgoing, live, done, queued, queue } = self;
+        indeg.clear();
+        indeg.resize(n, 0);
+        outgoing.resize_with(n, Vec::new);
+        outgoing.iter_mut().for_each(Vec::clear);
+        for e in deps.iter() {
+            if e.from != e.to && alive(e.from) && alive(e.to) {
+                indeg[e.to] += 1;
+                outgoing[e.from].push(e.to);
+            }
+        }
+        live.clear();
+        live.extend((0..n).filter(|&i| alive(i)));
+        done.clear();
+        done.resize(n, false);
+        queued.clear();
+        queued.resize(n, false);
+        queue.clear();
+        for &i in live.iter() {
+            if indeg[i] == 0 {
+                queue.push_back(i);
+                queued[i] = true;
+            }
+        }
+        order.clear();
+        while order.len() < live.len() {
+            let i = match queue.pop_front() {
+                Some(i) => i,
+                None => {
+                    // Stuck in a cycle: break it at the least-blocked node.
+                    let i = *live.iter().filter(|&&i| !done[i] && !queued[i]).min_by_key(|&&i| indeg[i]).expect("unvisited node");
+                    queued[i] = true;
+                    i
+                }
+            };
+            done[i] = true;
+            order.push(i);
+            for &j in &outgoing[i] {
+                indeg[j] = indeg[j].saturating_sub(1);
+                if indeg[j] == 0 && !queued[j] {
+                    queue.push_back(j);
+                    queued[j] = true;
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -594,6 +642,59 @@ mod tests {
     fn skips_removed_nodes() {
         let edges = [edge(0, 2)];
         assert_eq!(processing_order(3, |i| i != 1, &edges), vec![0, 2]);
+    }
+
+    /// Every module type, a chain with a feedback loop, and modulation routes.
+    fn busy_engine() -> Engine {
+        let mut e = Engine::new(48_000.0);
+        for (h, m) in MODULES.iter().enumerate() {
+            assert!(e.add_node(h as u32 + 1, type_of(m.name)));
+        }
+        let h = |name: &str| type_of(name) + 1;
+        let chain = ["tone", "fold", "resonator", "granulator", "shimmer", "delay", "filter", "ringmod", "mixer", "output"];
+        for w in chain.windows(2) {
+            e.connect(h(w[0]), 0, h(w[1]), 0);
+        }
+        e.connect(h("delay"), 0, h("fold"), 0); // feedback
+        e.set_mod(h("lfo"), 0, h("filter"), 1, 0.5, VOLUME);
+        e.set_mod(h("random"), 0, h("granulator"), 4, 0.3, VOLUME);
+        e.connect(h("tone"), 0, h("follower"), 0);
+        e.set_mod(h("follower"), 0, h("ringmod"), 0, 0.4, VOLUME);
+        e.set_param(h("tone"), 2, 0.5, true);
+        e
+    }
+
+    #[test]
+    fn process_never_allocates_even_after_topology_changes() {
+        let mut e = busy_engine();
+        for _ in 0..20 {
+            e.process(BLOCK); // warm up: grains spawn, meters fill
+        }
+        let ((), n) = crate::alloc_count::count(|| {
+            for _ in 0..400 {
+                e.process(BLOCK);
+            }
+            e.telemetry();
+        });
+        assert_eq!(n, 0, "process/telemetry allocated or freed {n} times");
+
+        // Topology changes do their work up front...
+        let granulator = type_of("granulator") + 1;
+        e.disconnect(type_of("tone") + 1, 0, type_of("fold") + 1, 0);
+        e.remove_node(granulator);
+        e.add_node(granulator, type_of("granulator"));
+        e.connect(type_of("resonator") + 1, 0, granulator, 0);
+        // ...so the next blocks still don't allocate, nor free the removed module.
+        let ((), n) = crate::alloc_count::count(|| {
+            for _ in 0..50 {
+                e.process(BLOCK);
+            }
+            e.telemetry();
+        });
+        assert_eq!(n, 0, "process allocated or freed {n} times after a topology change");
+        assert_eq!(e.graveyard.len(), 1);
+        e.collect_garbage();
+        assert!(e.graveyard.is_empty());
     }
 
     #[test]

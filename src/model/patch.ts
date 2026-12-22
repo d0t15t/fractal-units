@@ -5,7 +5,17 @@
 import { spec } from './specs'
 import { clampParam, fromNorm, toNorm } from './params'
 
-export interface PatchNode { id: string; type: string; x: number; y: number; params: Record<string, number> }
+/** An audio file a Looper plays: `id` is a hash of the file, which lives in the browser's sample store. */
+export interface SampleRef { id: string; name: string }
+export interface PatchNode {
+  id: string
+  type: string
+  x: number
+  y: number
+  params: Record<string, number>
+  /** Looper audio. Optional so older patches load. */
+  sample?: SampleRef
+}
 export interface Connection { id: string; from: string; out: number; to: string; in: number }
 /**
  * A modulation route: a module's output moves one parameter of another module
@@ -51,9 +61,11 @@ export type PatchEvent =
   | { kind: 'nodeAdded'; node: PatchNode }
   | { kind: 'nodeRemoved'; id: string }
   | { kind: 'nodeMoved'; id: string }
+  | { kind: 'sample'; id: string }
   | { kind: 'connected'; conn: Connection }
   | { kind: 'disconnected'; conn: Connection }
-  | { kind: 'param'; id: string; name: string; value: number }
+  /** `auto`: moved by the morph surface (the cursor or a preset), not edited directly. */
+  | { kind: 'param'; id: string; name: string; value: number; auto?: boolean }
   | { kind: 'modAdded'; mod: ModRoute }
   | { kind: 'modRemoved'; mod: ModRoute }
   | { kind: 'modDepth'; mod: ModRoute }
@@ -78,6 +90,8 @@ export const emptyDoc = (): PatchDoc => ({ version: 1, nodes: [], connections: [
 export class Patch {
   doc: PatchDoc = emptyDoc()
   private listeners = new Set<Listener>()
+  /** True while the morph surface is setting parameters. */
+  private morphing = false
 
   on(fn: Listener): () => void {
     this.listeners.add(fn)
@@ -94,12 +108,14 @@ export class Patch {
 
   // ── nodes & connections ────────────────────────────────────────────────
 
-  addNode(type: string, x: number, y: number, opts: { id?: string; params?: Record<string, number> } = {}): PatchNode {
+  /** `index`: where in the module list it goes (undo puts modules back where they were). */
+  addNode(type: string, x: number, y: number, opts: { id?: string; params?: Record<string, number>; index?: number; sample?: SampleRef } = {}): PatchNode {
     const s = spec(type)
     const params: Record<string, number> = {}
     for (const p of s.params) params[p.name] = clampParam(p, opts.params?.[p.name] ?? p.default)
     const node: PatchNode = { id: opts.id ?? uid(type), type, x, y, params }
-    this.doc.nodes.push(node)
+    if (opts.sample) node.sample = { ...opts.sample }
+    this.doc.nodes.splice(opts.index ?? this.doc.nodes.length, 0, node)
     this.emit({ kind: 'nodeAdded', node })
     return node
   }
@@ -122,6 +138,18 @@ export class Patch {
     n.x = x
     n.y = y
     this.emit({ kind: 'nodeMoved', id })
+  }
+
+  /**
+   * Set or clear the audio a Looper plays. Setting the same file again still
+   * notifies, so engines reload it (e.g. after it was missing from this browser).
+   */
+  setSample(id: string, sample: SampleRef | undefined) {
+    const n = this.getNode(id)
+    if (!n) return
+    if (sample) n.sample = { id: sample.id, name: sample.name }
+    else delete n.sample
+    this.emit({ kind: 'sample', id })
   }
 
   connect(from: string, out: number, to: string, inp: number, id?: string): Connection | null {
@@ -182,7 +210,7 @@ export class Patch {
     const v = clampParam(p, value)
     if (n.params[name] === v) return
     n.params[name] = v
-    this.emit({ kind: 'param', id, name, value: v })
+    this.emit({ kind: 'param', id, name, value: v, ...(this.morphing ? { auto: true } : {}) })
   }
 
   // ── morph surface ──────────────────────────────────────────────────────
@@ -234,8 +262,9 @@ export class Patch {
     this.emit({ kind: 'midi' })
   }
 
-  setPhysics(physics: Physics) {
-    this.doc.physics = { mode: physics.mode, friction: Math.min(1, Math.max(0, physics.friction)) }
+  /** `undefined` goes back to the default (undo uses this for patches that never set it). */
+  setPhysics(physics: Physics | undefined) {
+    this.doc.physics = physics && { mode: physics.mode, friction: Math.min(1, Math.max(0, physics.friction)) }
     this.emit({ kind: 'physics' })
   }
 
@@ -247,6 +276,20 @@ export class Patch {
   setMeta(meta: PatchMeta | undefined) {
     this.doc.meta = meta ? { ...meta } : undefined
     this.emit({ kind: 'meta' })
+  }
+
+  /** Replace every preset (undo uses this), optionally move the cursor, and blend again. */
+  setPresets(presets: Preset[], cursor?: { x: number; y: number }) {
+    this.doc.presets = structuredClone(presets)
+    if (cursor) this.doc.cursor = { ...cursor }
+    this.morph()
+    this.emit({ kind: 'presets' })
+  }
+
+  /** Replace every MIDI mapping (undo uses this). Mappings to missing modules are dropped. */
+  setMidi(maps: MidiMap[]) {
+    this.doc.midi = structuredClone(maps).filter((m) => !('node' in m.target) || this.getNode(m.target.node))
+    this.emit({ kind: 'midi' })
   }
 
   movePreset(id: string, x: number, y: number) {
@@ -297,6 +340,15 @@ export class Patch {
     const presets = this.doc.presets
     if (!presets.length) return
     const w = this.rawWeights()
+    this.morphing = true
+    try {
+      this.morphAll(presets, w)
+    } finally {
+      this.morphing = false
+    }
+  }
+
+  private morphAll(presets: Preset[], w: number[]) {
     for (const n of this.doc.nodes) {
       for (const p of spec(n.type).params) {
         let sum = 0
@@ -328,7 +380,7 @@ export class Patch {
     this.clear()
     for (const n of doc.nodes ?? []) {
       try {
-        this.addNode(n.type, n.x, n.y, { id: n.id, params: n.params })
+        this.addNode(n.type, n.x, n.y, { id: n.id, params: n.params, sample: n.sample })
       } catch (err) {
         console.warn('Skipping node', n, err)
       }

@@ -13,6 +13,8 @@ export interface ModuleInstance {
   dispose(): void
   /** Optional extra controls that only make sense next to the audio (e.g. loading a file). */
   mountUI?(el: HTMLElement): void
+  /** Looper audio, decoded by the engine (null clears it). */
+  setBuffer?(b: AudioBuffer | null): void
 }
 
 /** `bus` is where Output modules send the mix (the engine's master). */
@@ -124,32 +126,19 @@ export const FACTORIES: Record<string, Factory> = {
         stop()
         out.disconnect()
       },
+      setBuffer(b) {
+        buffer = b
+        if (b) play()
+        else stop()
+      },
       mountUI(host) {
-        const pick = el('label', 'file')
-        const name = pick.appendChild(el('span', '', 'load audio…'))
-        const input = pick.appendChild(el('input', ''))
-        input.type = 'file'
-        input.accept = 'audio/*'
         const btn = el('button', 'small', 'play')
         refresh = () => {
           btn.textContent = src ? 'stop' : 'play'
           btn.disabled = !buffer
         }
-        input.onchange = async () => {
-          const f = input.files?.[0]
-          if (!f) return
-          name.textContent = 'decoding…'
-          try {
-            buffer = await ctx.decodeAudioData(await f.arrayBuffer())
-            name.textContent = f.name
-            play()
-          } catch {
-            name.textContent = 'could not decode file'
-          }
-          refresh()
-        }
         btn.onclick = () => (src ? stop() : play())
-        host.append(pick, btn)
+        host.append(btn)
         refresh()
       },
     }
