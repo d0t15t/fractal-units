@@ -13,7 +13,7 @@
       <button id="new">New</button>
       <button id="open">Open…</button>
       <button id="save">Save</button>
-      <button id="reset">Starter patch</button>
+      <select id="examples" aria-label="Load an example patch"><option value="">examples…</option></select>
       <input id="open-file" type="file" accept=".json,application/json" hidden />
       <span class="spacer"></span>
       <button id="power" class="power">audio on</button>
@@ -22,6 +22,10 @@
     <main>
       <div id="patcher"></div>
       <aside id="side">
+        <section id="patch-info" hidden>
+          <h2 id="patch-title"></h2>
+          <p id="patch-notes"></p>
+        </section>
         <h2>Morph surface</h2>
         <canvas id="morph"></canvas>
         <button id="capture">Capture preset at cursor</button>

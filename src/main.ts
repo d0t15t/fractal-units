@@ -1,7 +1,7 @@
 import './style.css'
 import { Patch, type PatchDoc } from './model/patch'
 import { SPECS } from './model/specs'
-import { buildDefaultPatch } from './model/defaultPatch'
+import { EXAMPLES, loadExample } from './model/examples'
 import type { AudioEngine } from './engine/types'
 import { WasmEngine } from './engine/wasmEngine'
 import { WebAudioEngine } from './engine/webAudioEngine'
@@ -56,11 +56,22 @@ function boot() {
   $('#capture').onclick = () => patch.capturePreset()
 
   $('#new').onclick = () => confirm('Clear the patch?') && patch.clear()
-  $('#reset').onclick = () => {
-    if (!confirm('Replace the patch with the starter patch?')) return
-    patch.clear()
-    buildDefaultPatch(patch)
+  const examples = $<HTMLSelectElement>('#examples')
+  for (const ex of EXAMPLES) examples.add(new Option(ex.title, ex.id))
+  examples.onchange = () => {
+    const ex = EXAMPLES.find((e) => e.id === examples.value)
+    examples.value = ''
+    if (ex && (!patch.doc.nodes.length || confirm(`Replace the current patch with "${ex.title}"?`))) loadExample(patch, ex)
   }
+
+  // Title and notes of the current patch (examples have them; New clears them).
+  const showMeta = () => {
+    const meta = patch.doc.meta
+    $('#patch-info').hidden = !meta
+    $('#patch-title').textContent = meta?.title ?? ''
+    $('#patch-notes').textContent = meta?.notes ?? ''
+  }
+  patch.on((e) => e.kind === 'meta' && showMeta())
 
   $('#save').onclick = () => {
     const blob = new Blob([JSON.stringify(patch.serialize(), null, 2)], { type: 'application/json' })
@@ -103,9 +114,9 @@ function boot() {
   const saved = localStorage.getItem(STORAGE_KEY)
   try {
     if (saved) patch.load(JSON.parse(saved))
-    else buildDefaultPatch(patch)
+    else loadExample(patch, EXAMPLES[0])
   } catch {
-    buildDefaultPatch(patch)
+    loadExample(patch, EXAMPLES[0])
   }
 
   // Autosave.

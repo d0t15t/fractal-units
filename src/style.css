@@ -22,6 +22,9 @@ button:hover, select:hover { border-color: var(--muted); }
 button:disabled { opacity: 0.4; cursor: default; }
 
 #toolbar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+#toolbar { flex-wrap: wrap; row-gap: 6px; }
+#toolbar > * { white-space: nowrap; flex-shrink: 0; }
+#examples { width: 120px; }
 .logo { font-weight: 700; letter-spacing: 0.08em; color: var(--accent); margin-right: 10px; font-size: 14px; }
 .sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
 .spacer { flex: 1; }
@@ -72,6 +75,9 @@ input[type='range'] { accent-color: var(--cat, var(--accent)); height: 14px; }
 .extra .file input { display: none; }
 
 #side { width: 300px; padding: 14px 16px; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+#patch-info { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+#patch-info h2 { color: var(--accent); }
+#patch-notes { margin: 0; color: var(--ink); line-height: 1.5; }
 #side h2 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
 #morph { width: 100%; aspect-ratio: 1; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; cursor: crosshair; touch-action: none; }
 .hints { margin: 0; padding-left: 16px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }

@@ -99,6 +99,16 @@ export class MorphPad {
       g.textAlign = 'center'
       g.textBaseline = 'middle'
       g.fillText(String(i + 1), x, y + 0.5)
+      if (p.label) {
+        // Label on whichever side has room.
+        const right = x < s * 0.7
+        g.fillStyle = ink
+        g.globalAlpha = 0.55 + w * 0.45
+        g.font = '500 11px system-ui, sans-serif'
+        g.textAlign = right ? 'left' : 'right'
+        g.fillText(p.label, x + (right ? 13 : -13), y + 0.5)
+        g.globalAlpha = 1
+      }
     })
 
     const cx = cursor.x * s

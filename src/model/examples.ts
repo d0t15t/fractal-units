@@ -1,0 +1,228 @@
+// Built-in example patches. Each shows off one feature or combination and
+// carries a few labelled morph presets. They are plain data, so writing a new
+// one is just adding an entry to EXAMPLES.
+
+import type { Patch, Preset } from './patch'
+import { spec } from './specs'
+
+type Params = Record<string, number>
+
+export interface Example {
+  id: string
+  title: string
+  /** Shown in the sidebar: what the patch shows and what to try. */
+  notes: string
+  /** Modules by a short key used in `cables` and `presets`. */
+  nodes: Record<string, { type: string; x: number; y: number; params?: Params }>
+  /** [from, to, input port (default 0)]; every module here has one output. */
+  cables: [string, string, number?][]
+  /** Overrides of the modules' base params. A preset leaves everything else at the base. */
+  presets: { label: string; x: number; y: number; set: Record<string, Params> }[]
+  /** Where the morph cursor starts; defaults to the first preset. */
+  cursor?: { x: number; y: number }
+}
+
+// Option params are indices.
+const WAVE = { sine: 0, triangle: 1, saw: 2, square: 3 }
+const MODE = { lowpass: 0, highpass: 1, bandpass: 2, notch: 3 }
+
+// Column and row positions on the canvas.
+const C = [30, 260, 490, 720, 950]
+const R = [30, 400]
+
+export const EXAMPLES: Example[] = [
+  {
+    id: 'starter',
+    title: 'Starter',
+    notes:
+      'A tone, filtered, granulated and echoed. Drag the morph cursor from "calm" to "stretched": grain size, density, pitch jitter, filter and delay all move together.',
+    nodes: {
+      tone: { type: 'tone', x: C[0], y: R[0], params: { freq: 110, gain: 0.25 } },
+      filter: { type: 'filter', x: C[1], y: R[0], params: { cutoff: 900, q: 4 } },
+      gran: { type: 'granulator', x: C[2], y: R[0], params: { density: 30, jitter: 3 } },
+      delay: { type: 'delay', x: C[3], y: R[0] },
+      out: { type: 'output', x: C[4], y: R[0] },
+    },
+    cables: [['tone', 'filter'], ['filter', 'gran'], ['gran', 'delay'], ['delay', 'out']],
+    presets: [
+      { label: 'calm', x: 0.25, y: 0.3, set: {} },
+      {
+        label: 'stretched',
+        x: 0.75,
+        y: 0.7,
+        set: {
+          tone: { freq: 55 },
+          filter: { cutoff: 3200 },
+          gran: { size: 420, density: 9, spread: 2, jitter: 7 },
+          delay: { time: 0.75, feedback: 0.7 },
+        },
+      },
+    ],
+  },
+
+  {
+    id: 'grain-cloud',
+    title: 'Grain cloud',
+    notes:
+      'One plain triangle wave turned into a texture by the granulator alone. "dust" is sparse clicks, "cloud" is dense overlapping grains spread across the stereo field, "shimmer" pitches every grain up an octave into a long delay. Try the space between all three.',
+    nodes: {
+      tone: { type: 'tone', x: C[0], y: R[0], params: { wave: WAVE.triangle, freq: 220, gain: 0.3 } },
+      gran: { type: 'granulator', x: C[1], y: R[0], params: { size: 60, density: 40, position: 0.05, spread: 0.5, jitter: 0.3, width: 1 } },
+      delay: { type: 'delay', x: C[2], y: R[0], params: { time: 0.37, feedback: 0.45, tone: 5000, mix: 0.35 } },
+      out: { type: 'output', x: C[3], y: R[0] },
+    },
+    cables: [['tone', 'gran'], ['gran', 'delay'], ['delay', 'out']],
+    presets: [
+      { label: 'dust', x: 0.2, y: 0.25, set: { tone: { freq: 440, gain: 0.6 }, gran: { size: 12, density: 10, spread: 1, jitter: 0.5 } } },
+      { label: 'cloud', x: 0.8, y: 0.25, set: { gran: { size: 180, density: 90, jitter: 0.2 } } },
+      {
+        label: 'shimmer',
+        x: 0.5,
+        y: 0.82,
+        set: { gran: { size: 320, density: 25, pitch: 12, jitter: 0.1, spread: 1.5 }, delay: { time: 0.6, feedback: 0.72, tone: 7000, mix: 0.55 } },
+      },
+    ],
+  },
+
+  {
+    id: 'dub-sweep',
+    title: 'Dub sweep',
+    notes:
+      'A square-wave bass through a resonant lowpass into a dark, long feedback delay. Moving between "closed" and "open" sweeps the filter and also changes the delay time, so the echoes already in the loop slide in pitch like tape being sped up and slowed down.',
+    nodes: {
+      tone: { type: 'tone', x: C[0], y: R[0], params: { wave: WAVE.square, freq: 55, gain: 0.22 } },
+      filter: { type: 'filter', x: C[1], y: R[0], params: { mode: MODE.lowpass, cutoff: 300, q: 10 } },
+      delay: { type: 'delay', x: C[2], y: R[0], params: { time: 0.5, feedback: 0.8, tone: 1500, mix: 0.5 } },
+      out: { type: 'output', x: C[3], y: R[0], params: { volume: 0.6 } },
+    },
+    cables: [['tone', 'filter'], ['filter', 'delay'], ['delay', 'out']],
+    presets: [
+      { label: 'closed', x: 0.15, y: 0.5, set: { filter: { cutoff: 140, q: 14 }, delay: { time: 0.5 } } },
+      { label: 'open', x: 0.85, y: 0.5, set: { filter: { cutoff: 4200, q: 6 }, delay: { time: 0.25, tone: 3500 } } },
+    ],
+    cursor: { x: 0.3, y: 0.5 },
+  },
+
+  {
+    id: 'ring-bells',
+    title: 'Ring-mod bells',
+    notes:
+      'A ring modulator multiplies two waves, leaving only their sum and difference frequencies. At a 2:1 ratio ("harmonic") that is still musical; at an odd ratio ("inharmonic") it turns metallic and bell-like. Slowed right down to a few Hz ("tremolo") the same module becomes a volume wobble.',
+    nodes: {
+      tone: { type: 'tone', x: C[0], y: R[0], params: { wave: WAVE.sine, freq: 330, gain: 0.35 } },
+      ring: { type: 'ringmod', x: C[1], y: R[0], params: { freq: 517, mix: 1 } },
+      delay: { type: 'delay', x: C[2], y: R[0], params: { time: 0.45, feedback: 0.6, tone: 4000, mix: 0.45 } },
+      out: { type: 'output', x: C[3], y: R[0] },
+    },
+    cables: [['tone', 'ring'], ['ring', 'delay'], ['delay', 'out']],
+    presets: [
+      { label: 'harmonic', x: 0.2, y: 0.2, set: { ring: { freq: 660 } } },
+      { label: 'inharmonic', x: 0.8, y: 0.3, set: { ring: { freq: 517 }, tone: { freq: 293 } } },
+      { label: 'tremolo', x: 0.45, y: 0.85, set: { ring: { freq: 5, mix: 0.7 }, delay: { feedback: 0.3 } } },
+    ],
+  },
+
+  {
+    id: 'feedback-howl',
+    title: 'Feedback howl',
+    notes:
+      'A loop with no delay module in it: the mixer feeds a bandpass filter, which feeds back into the mixer. The engine passes the signal round the loop once per 128 samples, so with enough feedback ("singing", "screech") the loop sustains itself and howls. Once it howls the loop runs flat out, which is why the output volume is set so low. This only works in the Rust engine; the Web Audio engine silences loops like this.',
+    nodes: {
+      // A saw, not a sine: its harmonics give the loop energy near its resonance to grow from.
+      tone: { type: 'tone', x: C[0], y: R[0], params: { wave: WAVE.saw, freq: 110, gain: 1 } },
+      mixer: { type: 'mixer', x: C[1], y: R[0], params: { g1: 1, g2: 0.6, g3: 0, g4: 0, master: 1 } },
+      filter: { type: 'filter', x: C[2], y: R[0], params: { mode: MODE.bandpass, cutoff: 600, q: 8 } },
+      // Very low on purpose: once it howls, the loop runs at the engine's ceiling.
+      out: { type: 'output', x: C[3], y: R[0], params: { volume: 0.03 } },
+    },
+    cables: [['tone', 'mixer', 0], ['mixer', 'filter'], ['filter', 'mixer', 1], ['mixer', 'out']],
+    presets: [
+      { label: 'tame', x: 0.2, y: 0.75, set: {} },
+      // A wide band (low Q) so a loop resonance always falls inside it, whatever the sample rate.
+      { label: 'singing', x: 0.55, y: 0.3, set: { mixer: { g2: 1.25 }, filter: { cutoff: 1500, q: 2.5 } } },
+      { label: 'screech', x: 0.88, y: 0.8, set: { mixer: { g2: 1.4 }, filter: { cutoff: 3500, q: 4 } } },
+    ],
+  },
+
+  {
+    id: 'four-corners',
+    title: 'Two voices, four corners',
+    notes:
+      'Two separate chains meet in the mixer: a granulated saw on input 1 and a ring-modulated sine on input 2. The four presets sit in the corners of the morph surface, so the cursor mixes both voices and their settings at once. The centre is an even blend of all four.',
+    nodes: {
+      saw: { type: 'tone', x: C[0], y: R[0], params: { wave: WAVE.saw, freq: 110, gain: 0.6 } },
+      gran: { type: 'granulator', x: C[1], y: R[0], params: { size: 120, density: 25, spread: 1, jitter: 2 } },
+      sine: { type: 'tone', x: C[0], y: R[1], params: { wave: WAVE.sine, freq: 165, gain: 0.35 } },
+      ring: { type: 'ringmod', x: C[1], y: R[1], params: { freq: 440, mix: 0.8 } },
+      mixer: { type: 'mixer', x: C[2], y: R[0], params: { g1: 0.8, g2: 0.8, g3: 0, g4: 0 } },
+      delay: { type: 'delay', x: C[3], y: R[0], params: { time: 0.33, feedback: 0.5, mix: 0.4 } },
+      out: { type: 'output', x: C[4], y: R[0] },
+    },
+    cables: [
+      ['saw', 'gran'],
+      ['gran', 'mixer', 0],
+      ['sine', 'ring'],
+      ['ring', 'mixer', 1],
+      ['mixer', 'delay'],
+      ['delay', 'out'],
+    ],
+    presets: [
+      { label: 'grains only', x: 0.08, y: 0.08, set: { mixer: { g1: 1, g2: 0 } } },
+      { label: 'bells only', x: 0.92, y: 0.08, set: { mixer: { g1: 0, g2: 1 }, ring: { freq: 587 } } },
+      { label: 'bright', x: 0.08, y: 0.92, set: { saw: { freq: 220 }, gran: { size: 40, density: 60, pitch: 12 }, ring: { freq: 880 }, delay: { feedback: 0.3, mix: 0.25 } } },
+      { label: 'deep', x: 0.92, y: 0.92, set: { saw: { freq: 55 }, sine: { freq: 82.5 }, gran: { size: 500, density: 8, jitter: 5 }, ring: { freq: 3 }, delay: { time: 0.9, feedback: 0.75, mix: 0.6 } } },
+    ],
+    cursor: { x: 0.5, y: 0.5 },
+  },
+
+  {
+    id: 'live-granular',
+    title: 'Live granular (microphone)',
+    notes:
+      'Granulates whatever your microphone hears. Use headphones, or the speakers will feed back into the mic. "follow" stays close to what you play, "smear" reaches seconds back and stretches it, "frozen" stops recording and keeps granulating the last few seconds. Freeze switches on halfway between presets.',
+    nodes: {
+      mic: { type: 'input', x: C[0], y: R[0], params: { gain: 1.5 } },
+      gran: { type: 'granulator', x: C[1], y: R[0], params: { size: 80, density: 30, position: 0.05, spread: 0.1, width: 0.9 } },
+      delay: { type: 'delay', x: C[2], y: R[0], params: { time: 0.42, feedback: 0.5, mix: 0.35 } },
+      out: { type: 'output', x: C[3], y: R[0], params: { volume: 0.6 } },
+    },
+    cables: [['mic', 'gran'], ['gran', 'delay'], ['delay', 'out']],
+    presets: [
+      { label: 'follow', x: 0.2, y: 0.3, set: {} },
+      { label: 'smear', x: 0.75, y: 0.25, set: { gran: { position: 1, spread: 2, size: 400, density: 20, jitter: 2 } } },
+      { label: 'frozen', x: 0.5, y: 0.85, set: { gran: { freeze: 1, position: 0.5, spread: 3, size: 250, density: 35, pitch: -12, jitter: 0.5 }, delay: { feedback: 0.65 } } },
+    ],
+  },
+]
+
+/** Replace the patch with an example. */
+export function loadExample(patch: Patch, ex: Example) {
+  patch.clear()
+  const ids: Record<string, string> = {}
+  for (const [key, n] of Object.entries(ex.nodes)) {
+    warnUnknown(ex, key, n.type, n.params)
+    ids[key] = patch.addNode(n.type, n.x, n.y, { params: n.params }).id
+  }
+  for (const [from, to, inp = 0] of ex.cables) {
+    if (!patch.connect(ids[from], 0, ids[to], inp)) console.warn(`[${ex.id}] could not connect ${from} → ${to}:${inp}`)
+  }
+  const keyOf = Object.fromEntries(Object.entries(ids).map(([k, id]) => [id, k]))
+  for (const p of ex.presets) {
+    const values: Preset['values'] = {}
+    for (const n of patch.doc.nodes) {
+      const over = p.set[keyOf[n.id]]
+      warnUnknown(ex, keyOf[n.id], n.type, over)
+      values[n.id] = { ...n.params, ...over }
+    }
+    for (const key of Object.keys(p.set)) if (!ids[key]) console.warn(`[${ex.id}] preset "${p.label}" names unknown module "${key}"`)
+    patch.addPreset(p.x, p.y, values, p.label)
+  }
+  patch.setMeta({ title: ex.title, notes: ex.notes })
+  const c = ex.cursor ?? ex.presets[0]
+  patch.setCursor(c.x, c.y)
+}
+
+function warnUnknown(ex: Example, key: string, type: string, params?: Params) {
+  const names = new Set(spec(type).params.map((p) => p.name))
+  for (const name of Object.keys(params ?? {})) if (!names.has(name)) console.warn(`[${ex.id}] ${key} (${type}) has no param "${name}"`)
+}

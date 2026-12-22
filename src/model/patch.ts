@@ -8,13 +8,16 @@ import { clampParam, fromNorm, toNorm } from './params'
 export interface PatchNode { id: string; type: string; x: number; y: number; params: Record<string, number> }
 export interface Connection { id: string; from: string; out: number; to: string; in: number }
 /** A snapshot of parameter values placed at a point (0..1, 0..1) on the morph surface. */
-export interface Preset { id: string; x: number; y: number; values: Record<string, Record<string, number>> }
+export interface Preset { id: string; x: number; y: number; values: Record<string, Record<string, number>>; label?: string }
+/** A title and a few lines about what the patch does and what to try. */
+export interface PatchMeta { title: string; notes: string }
 export interface PatchDoc {
   version: 1
   nodes: PatchNode[]
   connections: Connection[]
   presets: Preset[]
   cursor: { x: number; y: number }
+  meta?: PatchMeta
 }
 
 export type PatchEvent =
@@ -25,6 +28,7 @@ export type PatchEvent =
   | { kind: 'disconnected'; conn: Connection }
   | { kind: 'param'; id: string; name: string; value: number }
   | { kind: 'presets' }
+  | { kind: 'meta' }
 
 type Listener = (e: PatchEvent) => void
 
@@ -128,6 +132,19 @@ export class Patch {
     return preset
   }
 
+  /** Place a preset with explicit values (used to build example patches). */
+  addPreset(x: number, y: number, values: Preset['values'], label?: string): Preset {
+    const preset: Preset = { id: uid('p'), x, y, values: structuredClone(values), ...(label ? { label } : {}) }
+    this.doc.presets.push(preset)
+    this.emit({ kind: 'presets' })
+    return preset
+  }
+
+  setMeta(meta: PatchMeta | undefined) {
+    this.doc.meta = meta ? { ...meta } : undefined
+    this.emit({ kind: 'meta' })
+  }
+
   movePreset(id: string, x: number, y: number) {
     const p = this.doc.presets.find((p) => p.id === id)
     if (!p) return
@@ -197,6 +214,7 @@ export class Patch {
     for (const n of [...this.doc.nodes]) this.removeNode(n.id)
     this.doc = emptyDoc()
     this.emit({ kind: 'presets' })
+    this.emit({ kind: 'meta' })
   }
 
   load(doc: PatchDoc) {
@@ -211,7 +229,9 @@ export class Patch {
     for (const c of doc.connections ?? []) this.connect(c.from, c.out, c.to, c.in, c.id)
     this.doc.presets = structuredClone(doc.presets ?? [])
     this.doc.cursor = { ...(doc.cursor ?? { x: 0.5, y: 0.5 }) }
+    this.doc.meta = doc.meta ? { ...doc.meta } : undefined
     this.emit({ kind: 'presets' })
+    this.emit({ kind: 'meta' })
   }
 
   serialize(): PatchDoc {

@@ -37,6 +37,23 @@ The master bus has a DC blocker and a limiter. Any cable can form a feedback
 loop: in the Rust engine a backward edge reads the previous 128-frame block, so
 loops don't need a delay module in them.
 
+## Examples
+
+The **examples…** menu loads a patch that shows off one idea, with notes in the
+sidebar and labelled presets on the morph surface:
+
+| Example | Shows |
+|---|---|
+| Starter | the basic chain: tone → filter → granulator → delay |
+| Grain cloud | the granulator alone turning a plain wave into texture |
+| Dub sweep | morphing filter and delay time together; tape-style echo glides |
+| Ring-mod bells | harmonic vs inharmonic ring modulation, and tremolo at low rates |
+| Feedback howl | a self-sustaining loop with no delay module (Rust engine only) |
+| Two voices, four corners | two chains into the mixer, blended from four corner presets |
+| Live granular | granulating the microphone, including freeze (use headphones) |
+
+Examples are plain data in `src/model/examples.ts`.
+
 ## Layout
 
 ```
