@@ -4,19 +4,16 @@ Planning lives in [GitHub issues](https://github.com/d0t15t/fractal-units/issues
 
 ## Next
 
-### [v0.5 See the sound](https://github.com/d0t15t/fractal-units/milestone/4)
-Visual feedback, built on one new channel from the engine back to the UI. Branch: `milestone/v0.5-see-the-sound`.
-- #20 Level meters on module outputs
-- #18 Live scopes on cables
-- #19 Grain visualiser
+No milestone scheduled yet: pick one from the idea pool.
 
 ## Done
 
 - [v0.2 Movement](https://github.com/d0t15t/fractal-units/milestone/1): #1 LFO and random modulation · #2 morph recording · #3 cursor physics
 - [v0.3 Play and share](https://github.com/d0t15t/fractal-units/milestone/2): #4 MIDI learn · #5 patch links · #6 WAV recording
 - [v0.4 New sounds](https://github.com/d0t15t/fractal-units/milestone/3): #11 resonator bank · #12 wavefolder · #13 shimmer · #14 envelope follower
+- [v0.5 See the sound](https://github.com/d0t15t/fractal-units/milestone/4): #20 level meters · #18 cable scopes · #19 grain visualiser
 
-Releases are tagged `v0.1.0`, `v0.3.0` (v0.2 and v0.3 shipped together) and `v0.4.0`.
+Releases are tagged `v0.1.0`, `v0.3.0` (v0.2 and v0.3 shipped together), `v0.4.0` and `v0.5.0`.
 
 ## Idea pool
 
