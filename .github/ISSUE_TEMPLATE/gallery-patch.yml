@@ -1,0 +1,40 @@
+name: Send a patch to the gallery
+description: Share a Fractal Units patch so others can load it from the examples menu.
+title: "Gallery: "
+labels: ["gallery"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing a patch! In Fractal Units, **examples… → send this patch to the gallery…** fills in the link for you. Patches with Looper audio can't carry the audio in a link, so they work best without it.
+  - type: input
+    id: patch-title
+    attributes:
+      label: Title
+      description: What the patch is called in the gallery.
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Patch link
+      description: The Share link (it starts with https://d0t15t.github.io/fractal-units/#p=).
+    validations:
+      required: true
+  - type: input
+    id: author
+    attributes:
+      label: Your name
+      description: How you'd like to be credited (a name, a handle, or leave it blank for "anonymous").
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: A few lines shown next to the patch. What does it do, and what should people try?
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: Sharing
+      options:
+        - label: I made this patch, and I'm happy for it to be published in the gallery and kept in this repository.
+          required: true

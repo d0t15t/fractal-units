@@ -101,11 +101,27 @@ sidebar and labelled presets on the morph surface:
 
 Examples are plain data in `src/model/examples.ts`.
 
+## Gallery
+
+Patches people send in are listed under **gallery** in the same menu, with
+their author. To send one, choose **examples… → send this patch to the
+gallery…**: it opens a GitHub form with your patch link filled in. Gallery
+patches are saved patch files in [`src/gallery/`](src/gallery/README.md),
+which also explains how to add one by pull request.
+
+## Embedding
+
+**Embed** in the toolbar copies HTML for an `<iframe>` that plays the current
+patch on another page: just the morph surface, its scenes and a play button,
+with a link to open it in the full app. An embed never reads or replaces the
+visitor's own saved patch. `?embed&example=<id>` embeds a built-in example.
+
 ## Layout
 
 ```
 src/model/     patch document, module specs, param maths: plain data, no audio
 src/ui/        patch canvas and morph surface: edits the patch only
+src/gallery/   gallery patches (saved patch files) and how to add one
 src/engine/    engines that follow patch events
   wasmEngine.ts      main-thread side of the Rust engine (mic, file decoding)
   samples.ts         Looper audio kept in IndexedDB, by content hash

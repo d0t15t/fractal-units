@@ -50,7 +50,7 @@ export interface MidiMap { cc: number; channel: number; target: MidiTarget }
 /** A named snapshot of every parameter, recalled by switching or crossfading. */
 export interface Scene { id: string; name: string; values: Record<string, Record<string, number>> }
 /** A title and a few lines about what the patch does and what to try. */
-export interface PatchMeta { title: string; notes: string }
+export interface PatchMeta { title: string; notes: string; /** Who made it (gallery patches). */ author?: string }
 export interface PatchDoc {
   version: 1
   nodes: PatchNode[]

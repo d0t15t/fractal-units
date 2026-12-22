@@ -29,6 +29,7 @@
       <button id="open">Open…</button>
       <button id="save">Save</button>
       <button id="share" title="Copy a link that opens this patch">Share link</button>
+      <button id="embed" title="Copy HTML that puts a playable version of this patch on another page">Embed</button>
       <select id="examples" aria-label="Load an example patch"><option value="">examples…</option></select>
       <input id="open-file" type="file" accept=".json,application/json" hidden />
       <span class="spacer"></span>
@@ -38,11 +39,18 @@
       <button id="power" class="power">audio on</button>
     </header>
 
+    <div id="embed-bar" hidden>
+      <span id="embed-title"></span>
+      <button id="embed-power" class="power">audio on</button>
+      <a id="embed-open" target="_blank" rel="noopener">open in Fractal Units ↗</a>
+    </div>
+
     <main>
       <div id="patcher"></div>
       <aside id="side">
         <section id="patch-info" hidden>
           <h2 id="patch-title"></h2>
+          <p id="patch-author" hidden></p>
           <p id="patch-notes"></p>
         </section>
         <h2>Morph surface</h2>
@@ -51,7 +59,7 @@
         <div id="physics" class="physics"></div>
         <div id="midi-axes" class="midi-axes" hidden></div>
         <button id="capture">Capture preset at cursor</button>
-        <h2>Scenes</h2>
+        <h2 id="scenes-heading">Scenes</h2>
         <div id="scenes" class="scenes"></div>
         <ul class="hints">
           <li><b>Drag</b> the empty surface to move the cursor and blend presets.</li>
