@@ -72,8 +72,6 @@ natively later (Phase 3).
 
 ## Roadmap
 
-1. Browser prototype ✓
-2. **Rust engine via WASM**: in progress (engine runs; next: move it off the main-thread allocator path, sample-accurate params)
-3. Mac app: Tauri + the same Rust engine on CoreAudio via `cpal`
-4. Later: MIDI/OSC, automation timeline, modulation sources (LFOs into params),
-   more modules (spectral freeze, convolution, filter bank), recording, plugin hosting
+See [ROADMAP.md](ROADMAP.md) for what's next, and the
+[issues](https://github.com/d0t15t/fractal-units/issues) for the details of each
+feature. Ideas and bug reports are welcome there.
