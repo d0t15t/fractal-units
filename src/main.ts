@@ -1,3 +1,4 @@
+import { appUrl, IN_APP, openExternal, saveFile } from './platform'
 import './style.css'
 import { version } from '../package.json'
 import { Patch, type PatchDoc } from './model/patch'
@@ -5,8 +6,9 @@ import { SPECS } from './model/specs'
 import { EXAMPLES, loadExample } from './model/examples'
 import { GALLERY, gallerySubmitUrl } from './model/gallery'
 import { decodePatch, encodePatch, isPatchHash } from './model/share'
-import type { AudioEngine } from './engine/types'
+import type { AudioEngine, Recording } from './engine/types'
 import { WasmEngine } from './engine/wasmEngine'
+import { NativeEngine } from './engine/nativeEngine'
 import { WebAudioEngine } from './engine/webAudioEngine'
 import { Patcher } from './ui/patcher'
 import { Visuals } from './ui/visuals'
@@ -14,7 +16,6 @@ import { MorphPad } from './ui/morph'
 import { SurfaceList } from './ui/surfaces'
 import { MotionControls } from './ui/motion'
 import { MidiControls } from './ui/midi'
-import { Recorder } from './engine/recorder'
 import { CursorPhysics } from './ui/physics'
 import { History } from './model/history'
 import { Scenes } from './ui/scenes'
@@ -30,9 +31,11 @@ const EMBED = params.has('embed')
 if (EMBED) document.body.classList.add('embed')
 
 const patch = new Patch()
-// The Rust engine is the default; ?engine=webaudio runs the original Web Audio one for comparison.
+// The Rust engine is the default: natively in the Mac app, as WebAssembly in a browser
+// (?engine=wasm picks it in the app too). ?engine=webaudio runs the original Web Audio one for comparison.
+const choice = params.get('engine')
 const engine: AudioEngine =
-  params.get('engine') === 'webaudio' ? new WebAudioEngine(patch) : new WasmEngine(patch)
+  choice === 'webaudio' ? new WebAudioEngine(patch) : IN_APP && choice !== 'wasm' ? new NativeEngine(patch) : new WasmEngine(patch)
 
 // Handy from the browser console while developing: app.patch.doc, app.engine, …
 if (import.meta.env.DEV) Object.assign(window, { app: { patch, engine } })
@@ -147,8 +150,8 @@ function boot() {
     const value = examples.value
     examples.value = ''
     if (value === 'submit') {
-      const link = `${location.origin}${location.pathname}#${await encodePatch(patch.serialize())}`
-      window.open(gallerySubmitUrl(link, patch.doc.meta?.title ?? 'untitled'), '_blank', 'noopener')
+      const link = `${appUrl()}#${await encodePatch(patch.serialize())}`
+      openExternal(gallerySubmitUrl(link, patch.doc.meta?.title ?? 'untitled'))
       toast('Fill in the form on GitHub to send your patch in.')
       return
     }
@@ -176,14 +179,11 @@ function boot() {
     const samples = refs.length ? await exportSamples(refs) : {}
     const file = Object.keys(samples).length ? { ...doc, samples } : doc
     const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = 'patch.fractal-units.json'
-    a.click()
-    URL.revokeObjectURL(a.href)
+    const title = (patch.doc.meta?.title ?? 'patch').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'patch'
+    await saveFile(`${title}.fractal-units.json`, blob)
   }
   $('#embed').onclick = async () => {
-    const src = `${location.origin}${location.pathname}?embed#${await encodePatch(patch.serialize())}`
+    const src = `${appUrl()}?embed#${await encodePatch(patch.serialize())}`
     const title = (patch.doc.meta?.title ?? 'Fractal Units patch').replace(/"/g, '&quot;')
     const html = `<iframe src="${src}" title="${title}" width="360" height="560" style="border:0;border-radius:8px" allow="autoplay; microphone"></iframe>`
     try {
@@ -194,7 +194,7 @@ function boot() {
     }
   }
   $('#share').onclick = async () => {
-    const url = `${location.origin}${location.pathname}#${await encodePatch(patch.serialize())}`
+    const url = `${appUrl()}#${await encodePatch(patch.serialize())}`
     const hasAudio = patch.doc.nodes.some((n) => n.sample)
     const note = hasAudio ? ' Looper audio isn\'t included: use Save for a file that has it.' : ''
     try {
@@ -202,6 +202,7 @@ function boot() {
       toast(`Link copied (${url.length} characters).${note}`)
     } catch {
       // No clipboard access: put the link where it can be copied by hand.
+      if (IN_APP) return void prompt(`Copy this link:${note}`, url)
       history.replaceState(null, '', url)
       toast(`Couldn't copy automatically: the link is in the address bar.${note}`)
     }
@@ -210,7 +211,7 @@ function boot() {
   // Record the output to a WAV file.
   const MAX_SECONDS = 60 * 60 // about 1.3 GB at 44.1 kHz; keeps the tab from running out of memory
   const recBtn = $<HTMLButtonElement>('#record')
-  let recorder: Recorder | null = null
+  let recorder: Recording | null = null
   let recTimer = 0
   const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
   const stopRecording = async () => {
@@ -219,22 +220,18 @@ function boot() {
     recBtn.textContent = 'saving…'
     const blob = await recorder.stop()
     const seconds = recorder.seconds // after stop: includes the last chunk
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
     const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
     const title = (patch.doc.meta?.title ?? 'patch').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-    a.download = `fractal-units-${title}-${stamp}.wav`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+    const saved = await saveFile(`fractal-units-${title}-${stamp}.wav`, blob)
     recBtn.textContent = '● Record'
     recBtn.classList.remove('on')
     const length = seconds < 60 ? `${seconds.toFixed(1)} s` : clock(seconds)
-    toast(`Saved ${length} of audio (${(blob.size / 1e6).toFixed(1)} MB).`)
+    toast(saved ? `Saved ${length} of audio (${(blob.size / 1e6).toFixed(1)} MB).` : 'Recording discarded.')
   }
   recBtn.onclick = async () => {
     if (recorder?.recording) return stopRecording()
-    if (!engine.context || !engine.output) return
-    recorder ??= new Recorder(engine.context, engine.output)
+    recorder ??= engine.recorder()
+    if (!recorder) return
     await recorder.start()
     recBtn.classList.add('on')
     const show = () => {
@@ -278,6 +275,7 @@ function boot() {
     showPower()
   }
   showPower()
+  if (engine instanceof NativeEngine) void mountDeviceMenu(engine)
 
   if (EMBED) return startEmbed(undo)
 
@@ -356,4 +354,28 @@ function startEmbed(undo: History) {
     $('#embed-title').textContent = patch.doc.meta?.title ?? 'Fractal Units'
     $<HTMLAnchorElement>('#embed-open').href = `${location.origin}${location.pathname}#${await encodePatch(patch.serialize())}`
   })
+}
+
+/** The Mac app's output device menu, next to the audio button. */
+async function mountDeviceMenu(native: NativeEngine) {
+  const select = document.createElement('select')
+  select.id = 'device'
+  select.title = 'Audio output device'
+  const fill = async () => {
+    const names = await native.devices()
+    select.replaceChildren(...names.map((n) => new Option(n, n)))
+    if (native.currentDevice) select.value = native.currentDevice
+  }
+  select.onfocus = () => void fill() // devices come and go
+  select.onchange = async () => {
+    try {
+      await native.setDevice(select.value)
+      toast(`Playing through ${select.value}.`)
+    } catch (err) {
+      toast(`Couldn't use ${select.value}: ${(err as Error).message}`)
+      await fill()
+    }
+  }
+  $('#power').after(select)
+  await fill()
 }

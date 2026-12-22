@@ -1,0 +1,49 @@
+# Builds the Mac app: for each release tag (attaching the .dmg to a GitHub
+# Release), and for pull requests that touch the app or the engine (as a
+# check, keeping the .dmg as a workflow artifact). Universal (Apple Silicon
+# and Intel), unsigned.
+name: Mac app
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['src-tauri/**', 'engine/**', 'src/engine/**', 'package*.json', '.github/workflows/mac-app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Rust targets
+        run: rustup target add wasm32-unknown-unknown aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "engine -> target\nsrc-tauri -> target"
+      - run: npm ci
+      - name: Test the native host
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Build the app
+        run: npx tauri build --target universal-apple-darwin --bundles dmg
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dmg=$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          tag="${GITHUB_REF_NAME}"
+          git fetch --force origin "refs/tags/$tag:refs/tags/$tag"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --verify-tag --title "Fractal Units $tag" --notes "$(git tag -l --format='%(contents)' "$tag")"
+          gh release upload "$tag" "$dmg" --clobber
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fractal-units-mac
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg

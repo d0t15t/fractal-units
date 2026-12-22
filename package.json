@@ -1,7 +1,7 @@
 {
   "name": "fractal-units",
   "private": true,
-  "version": "0.10.0",
+  "version": "0.11.0",
   "type": "module",
   "scripts": {
     "build:engine": "cargo build --manifest-path engine/Cargo.toml --target wasm32-unknown-unknown --release && mkdir -p src/engine/wasm && cp engine/target/wasm32-unknown-unknown/release/fractal_units_engine.wasm src/engine/wasm/",
@@ -14,6 +14,8 @@
     "typecheck": "tsc"
   },
   "devDependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.5"
   }

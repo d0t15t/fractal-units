@@ -9,6 +9,8 @@ Writes:
   public/favicon-32.png      PNG fallback favicon
   public/apple-touch-icon.png  180 px home-screen icon, small mark on the dark background
   public/og.png              1200 × 630 link preview image
+  docs/logo/app-icon.png    1024 px Mac app icon (the full mark on a rounded square);
+                            `npx tauri icon docs/logo/app-icon.png -o src-tauri/icons` makes the app's icon set
   docs/logo/banner.svg       README header: mark, name and tagline
 """
 
@@ -118,6 +120,14 @@ def icon_html(mark: str, size: int, background: str | None, pad: float) -> str:
 {svg(mark)}"""
 
 
+def app_icon_html() -> str:
+    # Apple's grid: an 824 px rounded square centred in 1024, corner radius 185.
+    return f"""<!doctype html><style>html, body {{ margin: 0; width: 1024px; height: 1024px; background: transparent; overflow: hidden; }}
+  .tile {{ position: absolute; left: 100px; top: 100px; width: 824px; height: 824px; border-radius: 185px; background: {BG}; }}
+  svg {{ position: absolute; left: 212px; top: 212px; width: 600px; height: 600px; }}</style>
+<div class="tile"></div>{svg(FULL)}"""
+
+
 def render(html: str, out: Path, w: int, h: int) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         page = Path(tmp) / "page.html"
@@ -140,5 +150,6 @@ if __name__ == "__main__":
     render(icon_html(SMALL, 32, None, 0.0), PUBLIC / "favicon-32.png", 32, 32)
     render(icon_html(SMALL, 180, BG, 0.14), PUBLIC / "apple-touch-icon.png", 180, 180)
     render(og_html(), PUBLIC / "og.png", 1200, 630)
-    for p in ["public/logo.svg", "public/favicon.svg", "public/favicon-32.png", "public/apple-touch-icon.png", "public/og.png", "docs/logo/banner.svg"]:
+    render(app_icon_html(), DOCS / "app-icon.png", 1024, 1024)
+    for p in ["public/logo.svg", "public/favicon.svg", "public/favicon-32.png", "public/apple-touch-icon.png", "public/og.png", "docs/logo/banner.svg", "docs/logo/app-icon.png"]:
         print(f"{(ROOT / p).stat().st_size:>8}  {p}")

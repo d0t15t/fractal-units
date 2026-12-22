@@ -5,6 +5,7 @@ import type { Connection, Patch, PatchEvent, PatchNode } from '../model/patch'
 import { FACTORIES, type ModuleInstance } from './factories'
 import type { AudioEngine } from './types'
 import { loadSample } from './samples'
+import { Recorder } from './recorder'
 import granulatorUrl from './worklets/granulator.ts?worker&url'
 
 export class WebAudioEngine implements AudioEngine {
@@ -24,6 +25,10 @@ export class WebAudioEngine implements AudioEngine {
 
   get context() {
     return this.ctx
+  }
+
+  recorder() {
+    return this.context && this.output ? new Recorder(this.context, this.output) : null
   }
 
   get output() {

@@ -29,6 +29,28 @@ npm run dev          # builds the engine, then serves http://localhost:5173
 | `npm run build:engine` | only rebuild the WASM engine (then reload the page) |
 | `npm run test:engine` | run the Rust tests |
 
+## Mac app
+
+The same instrument as a Mac app, with the engine running natively on
+CoreAudio instead of in the browser: lower latency, and you can pick the output
+device from the menu next to the audio button. Everything else (patches, links,
+the gallery, MIDI) works as on the web.
+
+Download the `.dmg` from the
+[latest release](https://github.com/d0t15t/fractal-units/releases/latest). The
+app isn't signed by Apple yet, so the first time, right-click it and choose
+**Open**, then confirm (or allow it under *System Settings → Privacy &
+Security*).
+
+To run or build it yourself (needs the Xcode command line tools):
+
+```sh
+npx tauri dev        # the app with live reload
+npx tauri build      # Fractal Units.app and a .dmg in src-tauri/target/release/bundle/
+```
+
+Inside the app, `?engine=wasm` runs the browser engine instead, for comparison.
+
 ## Modules
 
 | Source | Process | Modulation | Utility |
@@ -131,18 +153,22 @@ src/model/     patch document, module specs, param maths: plain data, no audio
 src/ui/        patch canvas and morph surface: edits the patch only
 src/gallery/   gallery patches (saved patch files) and how to add one
 src/engine/    engines that follow patch events
-  wasmEngine.ts      main-thread side of the Rust engine (mic, file decoding)
+  rustEngine.ts      the Rust engine as the UI sees it: patch events to engine messages
+  wasmEngine.ts      ...running as WebAssembly in an AudioWorklet (browser)
+  nativeEngine.ts    ...running natively in the Mac app, over Tauri's IPC
   samples.ts         Looper audio kept in IndexedDB, by content hash
   worklets/wasm-host.ts  runs the WASM engine on the audio thread
   webAudioEngine.ts  the original Web Audio engine
 engine/        the Rust crate: graph, modules, C ABI for the worklet
+src-tauri/     the Mac app: Tauri shell, native audio host (audio.rs) on cpal/CoreAudio
+src/platform.ts  what differs between the web page and the app (saving files, links)
 public/        logo, favicons and the link preview image (generated)
 docs/logo/     the logo: guide, generator script, README banner
 ```
 
 The UI never touches audio. It changes the `Patch`, and the engine follows its
-events. The Rust crate is host-agnostic: the same `Engine` can be driven
-natively later (Phase 3).
+events. The Rust crate is host-agnostic: the browser drives it from an
+AudioWorklet, the Mac app from a CoreAudio callback.
 
 ## Roadmap
 

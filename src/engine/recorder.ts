@@ -1,11 +1,12 @@
 // Records an engine's output to memory and returns it as a WAV file.
 
 import { encodeWav } from './wav'
+import type { Recording } from './types'
 import recorderUrl from './worklets/recorder.ts?worker&url'
 
 const loaded = new WeakSet<AudioContext>()
 
-export class Recorder {
+export class Recorder implements Recording {
   private tap: AudioWorkletNode | null = null
   private chunks: { l: Float32Array; r: Float32Array }[] = []
   private done: (() => void) | null = null
