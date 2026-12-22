@@ -41,6 +41,13 @@ loops don't need a delay module in them.
 
 ## Playing it
 
+- **Undo and redo:** ↶ ↷ in the toolbar, or ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Y on
+  Windows and Linux). Covers modules, cables, modulation, parameters, presets,
+  MIDI mappings and loading a patch; a slider drag is one step. Moving the
+  morph cursor is playing, not editing, so it's never undone.
+- **Looper audio:** the file you load is kept in this browser, so it's still
+  there after a reload. **Save** writes a patch file with the audio inside, so
+  it plays the same on another computer.
 - **Modulation:** drag from any output onto a parameter, usually from an LFO or
   Random module. Each route gets a depth slider under its parameter. An Envelope
   Follower turns one sound's loudness into modulation for another. Rust engine only.
@@ -53,7 +60,9 @@ loops don't need a delay module in them.
 - **Recording:** **● Record** in the toolbar captures the output; pressing it
   again downloads a WAV file (32-bit float, lossless). Recordings stop at one hour.
 - **Patch links:** **Share link** copies a URL with the whole patch packed into
-  it, so whoever opens it gets that exact patch. Looper audio files aren't included.
+  it, so whoever opens it gets that exact patch. Looper audio is too big for a
+  link: someone opening it elsewhere sees which file is missing (use **Save** to
+  pass audio on).
 - **MIDI:** the **MIDI** button asks for access, then turns on learn mode: click
   a parameter (or a morph axis) and move a knob or fader to map it. Backspace
   unmaps, Esc finishes. Mappings are saved with the patch.
@@ -90,6 +99,7 @@ src/model/     patch document, module specs, param maths: plain data, no audio
 src/ui/        patch canvas and morph surface: edits the patch only
 src/engine/    engines that follow patch events
   wasmEngine.ts      main-thread side of the Rust engine (mic, file decoding)
+  samples.ts         Looper audio kept in IndexedDB, by content hash
   worklets/wasm-host.ts  runs the WASM engine on the audio thread
   webAudioEngine.ts  the original Web Audio engine
 engine/        the Rust crate: graph, modules, C ABI for the worklet

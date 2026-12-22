@@ -6,6 +6,7 @@ import type { Connection, ModRoute, Patch, PatchEvent, PatchNode } from '../mode
 import { spec } from '../model/specs'
 import { formatParam, fromNorm, toNorm, type ParamSpec } from '../model/params'
 import type { AudioEngine } from '../engine/types'
+import { mountSamplePicker } from './looper'
 
 export const SVG_NS = 'http://www.w3.org/2000/svg'
 export type Point = { x: number; y: number }
@@ -30,7 +31,7 @@ export class Patcher {
   private modCables = new Map<string, SVGPathElement>()
   private modStrips = new Map<string, HTMLElement>()
 
-  constructor(private root: HTMLElement, private patch: Patch, private engine: AudioEngine) {
+  constructor(private root: HTMLElement, private patch: Patch, private engine: AudioEngine, private toast: (msg: string) => void = console.warn) {
     root.innerHTML = `<div class="canvas"><svg class="cables"></svg><div class="nodes"></div></div>`
     this.canvas = root.querySelector('.canvas')!
     this.svg = root.querySelector('.cables')!
@@ -147,7 +148,9 @@ export class Patcher {
 
     this.layer.append(el)
     this.nodeEls.set(node.id, el)
-    this.engine.mountUI(node.id, el.querySelector('.extra')!)
+    const extra = el.querySelector<HTMLElement>('.extra')!
+    this.engine.mountUI(node.id, extra)
+    if (node.type === 'player') mountSamplePicker(extra, this.patch, node.id, this.toast)
   }
 
   private renderParam(node: PatchNode, p: ParamSpec): HTMLElement {

@@ -43,6 +43,7 @@ class EngineHost extends AudioWorkletProcessor {
         break
       case 'remove':
         x.engine_remove_node(e, m.h)
+        x.engine_collect_garbage(e) // here, between render calls, never inside one
         break
       case 'connect':
         x.engine_connect(e, m.a, m.o, m.b, m.i)
@@ -65,7 +66,7 @@ class EngineHost extends AudioWorkletProcessor {
       case 'buffer': {
         const frames = m.l.length
         const ptr = x.engine_buffer_alloc(e, m.h, frames)
-        if (!ptr) break
+        if (!ptr && frames) break // (an empty buffer clears the Looper)
         const dst = new Float32Array(x.memory.buffer, ptr, frames * 2)
         dst.set(m.l, 0)
         dst.set(m.r, frames)

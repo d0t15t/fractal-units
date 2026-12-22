@@ -84,6 +84,13 @@ pub extern "C" fn engine_remove_mod(e: *mut Engine, from: u32, out: u32, to: u32
     eng(e).remove_mod(from, out, to, param);
 }
 
+/// Free removed modules. Never needed inside `engine_process`; call it after
+/// applying commands (a native host: off the audio thread).
+#[unsafe(no_mangle)]
+pub extern "C" fn engine_collect_garbage(e: *mut Engine) {
+    eng(e).collect_garbage();
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn engine_command(e: *mut Engine, handle: u32, cmd: u32, arg: f32) {
     eng(e).command(handle, cmd, arg);

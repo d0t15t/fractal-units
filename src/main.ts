@@ -14,6 +14,8 @@ import { MotionControls } from './ui/motion'
 import { MidiControls } from './ui/midi'
 import { Recorder } from './engine/recorder'
 import { CursorPhysics } from './ui/physics'
+import { History } from './model/history'
+import { exportSamples, importSamples, type SampleBundle } from './engine/samples'
 
 const STORAGE_KEY = 'fractal-units.patch'
 const OLD_STORAGE_KEY = 'loam.patch' // before the rename; read once, then dropped
@@ -67,13 +69,39 @@ $('#start').addEventListener('click', async () => {
 })
 
 function boot() {
-  const patcher = new Patcher($('#patcher'), patch, engine)
+  const patcher = new Patcher($('#patcher'), patch, engine, toast)
   new Visuals(patch, patcher, engine, $<HTMLButtonElement>('#scopes'))
   const pad = new MorphPad($<HTMLCanvasElement>('#morph'), patch)
   const motion = new MotionControls($('#motion'), patch, pad)
   const physics = new CursorPhysics($('#physics'), patch, pad, () => motion.playing)
   const midi = new MidiControls(patch, $<HTMLButtonElement>('#midi'), $('#midi-axes'), toast)
-  if (import.meta.env.DEV) Object.assign((window as unknown as { app: object }).app, { motion, midi, physics })
+  const undo = new History(patch)
+  if (import.meta.env.DEV) Object.assign((window as unknown as { app: object }).app, { motion, midi, physics, undo })
+
+  // Undo and redo: toolbar buttons, ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Y elsewhere).
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform)
+  const undoBtn = $<HTMLButtonElement>('#undo')
+  const redoBtn = $<HTMLButtonElement>('#redo')
+  undoBtn.title = `Undo (${mac ? '⌘Z' : 'Ctrl+Z'})`
+  redoBtn.title = `Redo (${mac ? '⇧⌘Z' : 'Ctrl+Y'})`
+  undoBtn.onclick = () => undo.undo()
+  redoBtn.onclick = () => undo.redo()
+  const showUndo = () => {
+    undoBtn.disabled = !undo.canUndo
+    redoBtn.disabled = !undo.canRedo
+  }
+  undo.onChange(showUndo)
+  document.addEventListener('keydown', (ev) => {
+    if (!(mac ? ev.metaKey : ev.ctrlKey) || ev.altKey) return
+    const t = ev.target as HTMLElement
+    // Leave text fields their own undo.
+    if (t.isContentEditable || t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && t.type !== 'range' && t.type !== 'checkbox')) return
+    const key = ev.key.toLowerCase()
+    if (key === 'z' && !ev.shiftKey) undo.undo()
+    else if ((key === 'z' && ev.shiftKey) || (key === 'y' && !mac)) undo.redo()
+    else return
+    ev.preventDefault()
+  })
 
   // Add-module menu, grouped by category.
   const add = $<HTMLSelectElement>('#add')
@@ -110,8 +138,13 @@ function boot() {
   }
   patch.on((e) => e.kind === 'meta' && showMeta())
 
-  $('#save').onclick = () => {
-    const blob = new Blob([JSON.stringify(patch.serialize(), null, 2)], { type: 'application/json' })
+  $('#save').onclick = async () => {
+    // The file embeds the Looper audio it uses, so it plays the same anywhere.
+    const doc = patch.serialize()
+    const refs = doc.nodes.flatMap((n) => (n.sample ? [n.sample] : []))
+    const samples = refs.length ? await exportSamples(refs) : {}
+    const file = Object.keys(samples).length ? { ...doc, samples } : doc
+    const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = 'patch.fractal-units.json'
@@ -120,8 +153,8 @@ function boot() {
   }
   $('#share').onclick = async () => {
     const url = `${location.origin}${location.pathname}#${await encodePatch(patch.serialize())}`
-    const hasAudio = patch.doc.nodes.some((n) => n.type === 'player')
-    const note = hasAudio ? ' Looper audio files aren\'t included.' : ''
+    const hasAudio = patch.doc.nodes.some((n) => n.sample)
+    const note = hasAudio ? ' Looper audio isn\'t included: use Save for a file that has it.' : ''
     try {
       await navigator.clipboard.writeText(url)
       toast(`Link copied (${url.length} characters).${note}`)
@@ -180,7 +213,13 @@ function boot() {
     const f = file.files?.[0]
     if (!f) return
     try {
-      patch.load(JSON.parse(await f.text()) as PatchDoc)
+      const doc = JSON.parse(await f.text()) as PatchDoc & { samples?: SampleBundle }
+      await importSamples(doc.samples).catch((err) => {
+        console.error(err)
+        toast('This patch has Looper audio, but this browser couldn’t store it.')
+      })
+      delete doc.samples
+      patch.load(doc)
     } catch (err) {
       alert(`Could not open patch: ${err}`)
     }
@@ -211,6 +250,8 @@ function boot() {
   } catch {
     loadExample(patch, EXAMPLES[0])
   }
+  // Start with nothing to undo: the restored session is where you begin.
+  undo.reset()
 
   const openShared = (doc: PatchDoc) => {
     // Keep the previous session one step back, in case the link replaced work.

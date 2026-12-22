@@ -38,6 +38,7 @@ export interface EngineExports {
   engine_remove_mod(e: number, a: number, o: number, b: number, p: number): void
   engine_buffer_alloc(e: number, h: number, frames: number): number
   engine_buffer_commit(e: number, h: number): void
+  engine_collect_garbage(e: number): void
   engine_telemetry(e: number): number
   engine_telemetry_ptr(e: number): number
   engine_describe_ptr(): number

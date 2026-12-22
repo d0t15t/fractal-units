@@ -33,6 +33,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 #examples { width: 120px; }
 .logo { display: inline-flex; align-items: center; gap: 7px; font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif; font-weight: 600; letter-spacing: 0.02em; color: var(--accent); margin-right: 10px; font-size: 16px; }
 .logo img { display: block; }
+#toolbar button.icon { min-width: 30px; padding-inline: 6px; font-size: 15px; }
+#toolbar button:disabled { opacity: 0.35; cursor: default; }
 .sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
 .spacer { flex: 1; }
 .power { border-color: var(--source); }
@@ -89,6 +91,7 @@ input[type='range'] { accent-color: var(--cat, var(--accent)); height: 14px; }
 .extra .status { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .extra .file { display: block; padding: 4px 8px; border: 1px dashed var(--line); border-radius: 4px; color: var(--muted); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .extra .file input { display: none; }
+.extra .file.problem { color: #d9a05b; border-color: #d9a05b; }
 
 #side { width: 300px; padding: 14px 16px; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
 #patch-info { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }

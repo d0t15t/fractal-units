@@ -4,6 +4,7 @@
 import type { Connection, Patch, PatchEvent, PatchNode } from '../model/patch'
 import { FACTORIES, type ModuleInstance } from './factories'
 import type { AudioEngine } from './types'
+import { loadSample } from './samples'
 import granulatorUrl from './worklets/granulator.ts?worker&url'
 
 export class WebAudioEngine implements AudioEngine {
@@ -71,6 +72,9 @@ export class WebAudioEngine implements AudioEngine {
       case 'param':
         this.instances.get(e.id)?.setParam(e.name, e.value, false)
         break
+      case 'sample':
+        this.loadSample(e.id)
+        break
     }
   }
 
@@ -80,6 +84,13 @@ export class WebAudioEngine implements AudioEngine {
     const inst = factory(this.ctx, this.master)
     for (const [name, v] of Object.entries(n.params)) inst.setParam(name, v, true)
     this.instances.set(n.id, inst)
+    if (n.sample) this.loadSample(n.id)
+  }
+
+  private loadSample(id: string) {
+    const node = this.patch.getNode(id)
+    if (!this.ctx || !node) return
+    loadSample(this.ctx, id, node.sample, (b) => this.instances.get(id)?.setBuffer?.(b))
   }
 
   private ends(c: Connection) {
