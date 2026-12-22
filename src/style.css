@@ -122,3 +122,28 @@ input[type='range'] { accent-color: var(--cat, var(--accent)); height: 14px; }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; box-shadow: 0 6px 20px rgba(0,0,0,0.4); opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 20; max-width: 80vw; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 #start-overlay .error { color: #e2a59c; max-width: 520px; white-space: pre-wrap; font-size: 11px; }
+
+/* ── telemetry: meters, cable scopes, grains ──────────────────────────── */
+.meter { position: relative; width: 34px; height: 5px; border-radius: 2px; background: var(--bg); overflow: hidden; flex-shrink: 0; }
+.meter i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--cat, var(--accent)); opacity: 0.85; }
+.meter b { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); opacity: 0.7; }
+.meter[data-state='hot'] i { background: #e0b04f; }
+.meter[data-state='over'] i, .meter[data-state='over'] b { background: #e2715f; opacity: 1; }
+/* Modulation sources swing to ±1 by design: no warning colours. */
+.node[data-cat='modulation'] .meter i { background: var(--modulation); }
+.node[data-cat='modulation'] .meter b { background: var(--ink); }
+
+.scopes { pointer-events: none; }
+.scope rect { fill: var(--panel); stroke: var(--line); }
+.scope path { fill: none; stroke: var(--accent); stroke-width: 1.2; stroke-linejoin: round; }
+.scope.silent path { stroke: var(--muted); opacity: 0.5; }
+.cable.silent { opacity: 0.35; }
+#scopes[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+
+canvas.grains { display: block; width: calc(100% - 18px); height: 52px; margin: 0 9px 9px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); }
+
+.peek { position: fixed; z-index: 50; pointer-events: none; padding: 6px 8px 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px #0008; }
+.peek svg { display: block; }
+.peek line { stroke: var(--line); }
+.peek path { fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-linejoin: round; }
+.peek .label { color: var(--muted); font-size: 10px; margin-top: 3px; font-variant-numeric: tabular-nums; }

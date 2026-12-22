@@ -8,6 +8,7 @@ import granulatorUrl from './worklets/granulator.ts?worker&url'
 
 export class WebAudioEngine implements AudioEngine {
   readonly name = 'web audio'
+  readonly telemetry = null
   ctx: AudioContext | null = null
   private master: GainNode | null = null
   private instances = new Map<string, ModuleInstance>()

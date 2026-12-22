@@ -3,9 +3,11 @@
 // Commands from the main thread are applied between quanta (onmessage runs on
 // this same thread), so no locking is needed.
 
-import type { EngineExports, HostMessage } from '../protocol'
+import type { EngineExports, HostMessage, HostReply } from '../protocol'
 
 const BLOCK = 128
+/** Telemetry reports per second (levels and scopes for the UI). */
+const REPORTS_PER_SECOND = 30
 
 class EngineHost extends AudioWorkletProcessor {
   private x: EngineExports
@@ -13,6 +15,8 @@ class EngineHost extends AudioWorkletProcessor {
   private mem: ArrayBuffer | null = null
   private inView = new Float32Array(0)
   private outView = new Float32Array(0)
+  private reportEvery = Math.max(1, Math.round(sampleRate / BLOCK / REPORTS_PER_SECOND))
+  private untilReport = 0
 
   constructor(options?: { processorOptions?: { wasm: ArrayBuffer } }) {
     super()
@@ -35,7 +39,7 @@ class EngineHost extends AudioWorkletProcessor {
     const { x, e } = this
     switch (m.op) {
       case 'add':
-        if (!x.engine_add_node(e, m.h, m.t)) this.port.postMessage({ error: `engine rejected module type ${m.t}` })
+        if (!x.engine_add_node(e, m.h, m.t)) this.post({ error: `engine rejected module type ${m.t}` })
         break
       case 'remove':
         x.engine_remove_node(e, m.h)
@@ -71,6 +75,18 @@ class EngineHost extends AudioWorkletProcessor {
     }
   }
 
+  private report() {
+    // Call first, then read memory (building the report may move it).
+    const len = this.x.engine_telemetry(this.e)
+    const ptr = this.x.engine_telemetry_ptr(this.e)
+    const telemetry = new Float32Array(this.x.memory.buffer, ptr, len).slice()
+    this.post({ telemetry }, [telemetry.buffer])
+  }
+
+  private post(m: HostReply, transfer: Transferable[] = []) {
+    this.port.postMessage(m, transfer)
+  }
+
   process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     const out = outputs[0]
     const frames = Math.min(BLOCK, out[0].length)
@@ -86,6 +102,10 @@ class EngineHost extends AudioWorkletProcessor {
     this.views() // processing can allocate (e.g. after a topology change)
     out[0].set(this.outView.subarray(0, frames))
     out[1]?.set(this.outView.subarray(BLOCK, BLOCK + frames))
+    if (--this.untilReport <= 0) {
+      this.untilReport = this.reportEvery
+      this.report()
+    }
     return true
   }
 }

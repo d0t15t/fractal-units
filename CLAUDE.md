@@ -13,6 +13,13 @@ Rust was installed with rustup's `--no-modify-path`, so a shell may need `export
 
 In dev, `window.app` exposes `{ patch, engine }` for console debugging (e.g. attach an AnalyserNode to `app.engine.node` to measure output).
 
+## Branches, versions and releases
+
+- `main` is what's live: every push to it deploys to GitHub Pages.
+- Each milestone is worked on in its own branch, `milestone/v<minor>-<slug>` (e.g. `milestone/v0.5-see-the-sound`), with commits that say `Closes #N` for its issues. It merges into `main` through a pull request when the milestone is done.
+- Releasing a milestone: bump `version` in `package.json` and `engine/Cargo.toml` (and their lock files) to `0.<minor>.0`, merge, then tag `main` with an annotated `v0.<minor>.0` tag and push it. The start screen shows the version from `package.json`.
+- Small fixes outside a milestone can go on `fix/<slug>` branches.
+
 ## Architecture rules
 
 - `src/model/` is plain, JSON-serialisable data and must not import from `engine/` or `ui/`. `Patch` is the single source of truth and emits `PatchEvent`s.
@@ -33,6 +40,7 @@ In dev, `window.app` exposes `{ patch, engine }` for console debugging (e.g. att
 - Optional patch-document fields (`mods`, `motion`, `midi`, `meta`) must stay optional so older saved patches and links still load.
 - Patch links (`src/model/share.ts`) are `#p=1.<base64url deflate-raw JSON>`. Bump the `1` if the encoding changes, and keep decoding old versions.
 - Morph recording playback (`src/ui/motion.ts`) and MIDI (`src/ui/midi.ts`) live in the UI and act only through `Patch` methods; their data (`motion`, `midi`) is stored in the patch. `app.motion` and `app.midi` are on `window.app` in dev; `app.midi.handle([0xB0, cc, value])` simulates a controller.
+- Telemetry (meters, scopes, grains): the Rust engine meters every output port each block, and the worklet asks for a report ~30 times a second (`engine_telemetry`) and posts it to the main thread, where `Telemetry` (`src/engine/telemetry.ts`) decodes it and `src/ui/visuals.ts` draws it. The layout is defined in `engine/src/telemetry.rs` and must match `Telemetry.update`. Modules can add their own data with `Module::telemetry` (the granulator reports live and just-ended grains). `Engine::rebuild` reserves room for a full report so making one never allocates. The Web Audio engine has none (`telemetry: null`).
 - Recording (`src/engine/recorder.ts`) taps `engine.output`, which every engine must expose (`AudioEngine.output`/`context`). In the Web Audio engine, Output modules send to the engine's master gain (the `bus` argument of each factory), never straight to `ctx.destination`.
 - In CSS, never let a `display` rule hide the `hidden` attribute: the global `[hidden] { display: none !important }` rule handles it.
 - When testing audio on the dev server, mute it first: before pressing Start, wrap `AudioNode.prototype.connect` so the engine node goes through an AnalyserNode and a zero gain to the destination.
