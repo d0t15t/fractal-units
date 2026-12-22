@@ -23,8 +23,14 @@ export interface Connection { id: string; from: string; out: number; to: string;
  * source signal, so 0.5 sweeps half the slider each way.
  */
 export interface ModRoute { id: string; from: string; out: number; to: string; param: string; depth: number }
-/** A snapshot of parameter values placed at a point (0..1, 0..1) on the morph surface. */
-export interface Preset { id: string; x: number; y: number; values: Record<string, Record<string, number>>; label?: string }
+/**
+ * A snapshot of parameter values placed at a point (0..1, 0..1) on the morph surface.
+ * `gravity` (0.25–4, default 1) scales how hard it pulls in the blend.
+ */
+export interface Preset { id: string; x: number; y: number; values: Record<string, Record<string, number>>; label?: string; gravity?: number }
+
+export const GRAVITY_MIN = 0.25
+export const GRAVITY_MAX = 4
 /**
  * A recorded morph-cursor gesture, played back as a loop.
  * `points` is flat: t (seconds from the start), x, y, t, x, y, …
@@ -41,6 +47,8 @@ export interface Physics { mode: 'off' | 'drift' | 'orbit'; friction: number }
 export type MidiTarget = { node: string; param: string } | { cursor: 'x' | 'y' }
 /** A MIDI CC mapped to a target. `channel` is 0–15, or -1 for any channel. */
 export interface MidiMap { cc: number; channel: number; target: MidiTarget }
+/** A named snapshot of every parameter, recalled by switching or crossfading. */
+export interface Scene { id: string; name: string; values: Record<string, Record<string, number>> }
 /** A title and a few lines about what the patch does and what to try. */
 export interface PatchMeta { title: string; notes: string }
 export interface PatchDoc {
@@ -55,6 +63,9 @@ export interface PatchDoc {
   physics?: Physics
   midi?: MidiMap[]
   meta?: PatchMeta
+  scenes?: Scene[]
+  /** Seconds a scene recall takes to crossfade (0 switches at once). */
+  sceneFade?: number
 }
 
 export type PatchEvent =
@@ -74,6 +85,7 @@ export type PatchEvent =
   | { kind: 'motion' }
   | { kind: 'physics' }
   | { kind: 'midi' }
+  | { kind: 'scenes' }
 
 type Listener = (e: PatchEvent) => void
 
@@ -92,6 +104,11 @@ export class Patch {
   private listeners = new Set<Listener>()
   /** True while the morph surface is setting parameters. */
   private morphing = false
+  /**
+   * Fingers on the morph surface while more than one is down (multi-touch).
+   * Not saved: the document keeps their centre as the cursor.
+   */
+  touches: { x: number; y: number }[] = []
 
   on(fn: Listener): () => void {
     this.listeners.add(fn)
@@ -129,6 +146,7 @@ export class Patch {
     }
     this.doc.nodes = this.doc.nodes.filter((n) => n.id !== id)
     for (const p of this.doc.presets) delete p.values[id]
+    for (const sc of this.scenes) delete sc.values[id]
     this.emit({ kind: 'nodeRemoved', id })
   }
 
@@ -278,6 +296,67 @@ export class Patch {
     this.emit({ kind: 'meta' })
   }
 
+  // ── scenes ─────────────────────────────────────────────────────────────
+
+  get scenes(): Scene[] {
+    return this.doc.scenes ?? []
+  }
+
+  /** Snapshot every parameter as a new scene. */
+  addScene(name?: string): Scene {
+    const scene: Scene = { id: uid('s'), name: name ?? `scene ${this.scenes.length + 1}`, values: this.snapshot() }
+    this.doc.scenes = [...this.scenes, scene]
+    this.emit({ kind: 'scenes' })
+    return scene
+  }
+
+  /** Overwrite a scene with the current values. */
+  updateScene(id: string) {
+    const scene = this.scenes.find((s) => s.id === id)
+    if (!scene) return
+    scene.values = this.snapshot()
+    this.emit({ kind: 'scenes' })
+  }
+
+  renameScene(id: string, name: string) {
+    const scene = this.scenes.find((s) => s.id === id)
+    if (!scene || !name.trim()) return
+    scene.name = name.trim()
+    this.emit({ kind: 'scenes' })
+  }
+
+  removeScene(id: string) {
+    if (!this.scenes.some((s) => s.id === id)) return
+    this.doc.scenes = this.scenes.filter((s) => s.id !== id)
+    this.emit({ kind: 'scenes' })
+  }
+
+  /** Replace every scene and the fade time (undo uses this). */
+  setScenes(scenes: Scene[] | undefined, fade?: number) {
+    this.doc.scenes = scenes?.length ? structuredClone(scenes) : undefined
+    this.doc.sceneFade = fade
+    this.emit({ kind: 'scenes' })
+  }
+
+  setSceneFade(seconds: number) {
+    this.doc.sceneFade = Math.min(30, Math.max(0, Number.isFinite(seconds) ? seconds : 0))
+    this.emit({ kind: 'scenes' })
+  }
+
+  /**
+   * Set parameters as playing rather than editing (a scene crossfade): like
+   * the morph surface's changes, they are never undo steps.
+   */
+  perform(fn: () => void) {
+    const was = this.morphing
+    this.morphing = true
+    try {
+      fn()
+    } finally {
+      this.morphing = was
+    }
+  }
+
   /** Replace every preset (undo uses this), optionally move the cursor, and blend again. */
   setPresets(presets: Preset[], cursor?: { x: number; y: number }) {
     this.doc.presets = structuredClone(presets)
@@ -301,6 +380,17 @@ export class Patch {
     this.emit({ kind: 'presets' })
   }
 
+  /** How hard a preset pulls in the blend: 1 is normal. */
+  setPresetGravity(id: string, gravity: number) {
+    const p = this.doc.presets.find((p) => p.id === id)
+    if (!p || !Number.isFinite(gravity)) return
+    const g = Math.min(GRAVITY_MAX, Math.max(GRAVITY_MIN, gravity))
+    if (Math.abs(g - 1) < 0.02) delete p.gravity // snap back to normal near 1
+    else p.gravity = Math.round(g * 100) / 100
+    this.morph()
+    this.emit({ kind: 'presets' })
+  }
+
   removePreset(id: string) {
     this.doc.presets = this.doc.presets.filter((p) => p.id !== id)
     this.morph()
@@ -308,7 +398,24 @@ export class Patch {
   }
 
   setCursor(x: number, y: number) {
+    this.touches = []
     this.doc.cursor = { x, y }
+    this.morph()
+    this.emit({ kind: 'presets' })
+  }
+
+  /**
+   * Several fingers at once: each makes its own blend and the sound is their
+   * average. One point (or none) is the same as `setCursor`.
+   */
+  setTouches(points: { x: number; y: number }[]) {
+    if (points.length < 2) {
+      if (points.length) this.setCursor(points[0].x, points[0].y)
+      return
+    }
+    this.touches = points.map(({ x, y }) => ({ x, y }))
+    const n = points.length
+    this.doc.cursor = { x: points.reduce((a, p) => a + p.x, 0) / n, y: points.reduce((a, p) => a + p.y, 0) / n }
     this.morph()
     this.emit({ kind: 'presets' })
   }
@@ -321,11 +428,24 @@ export class Patch {
   }
 
   private rawWeights(): number[] {
-    const { x, y } = this.doc.cursor
-    // Inverse distance weighting, power 2. A preset right under the cursor wins outright.
+    if (this.touches.length > 1) {
+      // Each finger's blend, normalised, then averaged.
+      const sum = this.doc.presets.map(() => 0)
+      for (const t of this.touches) {
+        const w = this.weightsAt(t.x, t.y)
+        const total = w.reduce((a, b) => a + b, 0) || 1
+        w.forEach((v, i) => (sum[i] += v / total))
+      }
+      return sum
+    }
+    return this.weightsAt(this.doc.cursor.x, this.doc.cursor.y)
+  }
+
+  private weightsAt(x: number, y: number): number[] {
+    // Inverse distance weighting, power 2, scaled by gravity. A preset right under the point wins outright.
     return this.doc.presets.map((p) => {
       const d2 = (p.x - x) ** 2 + (p.y - y) ** 2
-      return d2 < 1e-8 ? 1e8 : 1 / d2
+      return (p.gravity ?? 1) * (d2 < 1e-8 ? 1e8 : 1 / d2)
     })
   }
 
@@ -374,6 +494,7 @@ export class Patch {
     this.emit({ kind: 'motion' })
     this.emit({ kind: 'physics' })
     this.emit({ kind: 'midi' })
+    this.emit({ kind: 'scenes' })
   }
 
   load(doc: PatchDoc) {
@@ -393,6 +514,9 @@ export class Patch {
     this.doc.motion = doc.motion?.points?.length ? structuredClone(doc.motion) : undefined
     this.doc.midi = (doc.midi ?? []).filter((m) => !('node' in m.target) || this.getNode(m.target.node))
     this.doc.physics = doc.physics ? { ...doc.physics } : undefined
+    this.doc.scenes = doc.scenes?.length ? structuredClone(doc.scenes) : undefined
+    this.doc.sceneFade = typeof doc.sceneFade === 'number' ? doc.sceneFade : undefined
+    this.emit({ kind: 'scenes' })
     this.emit({ kind: 'presets' })
     this.emit({ kind: 'meta' })
     this.emit({ kind: 'motion' })

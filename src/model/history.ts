@@ -164,6 +164,7 @@ export class History {
       if (!same(from.meta, to.meta)) p.setMeta(to.meta)
       if (!same(from.motion, to.motion)) p.setMotion(to.motion)
       if (!same(from.physics, to.physics)) p.setPhysics(to.physics)
+      if (!same(from.scenes, to.scenes) || from.sceneFade !== to.sceneFade) p.setScenes(to.scenes, to.sceneFade)
     } finally {
       this.applying = false
     }

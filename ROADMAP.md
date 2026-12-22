@@ -13,16 +13,16 @@ No milestone scheduled yet: pick one from the idea pool.
 - [v0.4 New sounds](https://github.com/d0t15t/fractal-units/milestone/3): #11 resonator bank · #12 wavefolder · #13 shimmer · #14 envelope follower
 - [v0.5 See the sound](https://github.com/d0t15t/fractal-units/milestone/4): #20 level meters · #18 cable scopes · #19 grain visualiser
 - [v0.6 Solid ground](https://github.com/d0t15t/fractal-units/milestone/5): #21 undo and redo · #22 Looper audio saved with the patch · #23 allocation-free graph rebuilds
+- [v0.7 Perform](https://github.com/d0t15t/fractal-units/milestone/6): #8 preset gravity · #9 multi-touch · #15 scenes
 
-Releases are tagged `v0.1.0`, `v0.3.0` (v0.2 and v0.3 shipped together), `v0.4.0`, `v0.5.0` and `v0.6.0`.
+Releases are tagged `v0.1.0`, `v0.3.0` (v0.2 and v0.3 shipped together), `v0.4.0`, `v0.5.0`, `v0.6.0` and `v0.7.0`.
 
 ## Idea pool
 
 | Area | Issues |
 |---|---|
-| Morph | #7 several surfaces · #8 preset gravity · #9 multi-touch |
+| Morph | #7 several surfaces |
 | Modules | #10 spectral freeze |
-| Performance | #15 scenes |
 | Sharing | #16 patch gallery · #17 embed mode |
 | Platform | #24 Mac app (Tauri) · #25 CLAP/VST3 plugin · #26 collaborative patching |
 
