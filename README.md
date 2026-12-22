@@ -51,6 +51,15 @@ loops don't need a delay module in them.
 - **Modulation:** drag from any output onto a parameter, usually from an LFO or
   Random module. Each route gets a depth slider under its parameter. An Envelope
   Follower turns one sound's loudness into modulation for another. Rust engine only.
+- **Preset gravity:** drag a preset's dashed ring (or scroll over it) to make
+  it pull harder or softer in the blend, from ¼× to 4×. Orbiting cursors feel
+  it too. Double-click the ring to reset it.
+- **Multi-touch:** on a touchscreen each finger blends on its own and the sound
+  is their average, so two fingers can hold two presets at once.
+- **Scenes:** **+ scene** snapshots every parameter. Click a scene, or press
+  **1–9**, to crossfade to it over the fade time (or cut, at 0). Shift-click
+  overwrites a scene, double-click renames it, Alt-click deletes it. Recalling
+  is playing, so it isn't undone; making and changing scenes is.
 - **Morph recording:** press **● rec**, then drag the morph cursor once; when you
   let go, the gesture loops. Grab the cursor to take over while it plays, and
   change the speed from ¼× to 4×.

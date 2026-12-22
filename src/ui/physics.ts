@@ -19,13 +19,13 @@ const STILL_FRAMES = 30
 export const DEFAULT_PHYSICS: Physics = { mode: 'off', friction: 0.35 }
 
 /** Advance `b` by `dt` seconds. Pure, so it can be tested without a screen. */
-export function step(b: Body, dt: number, physics: Physics, presets: { x: number; y: number }[]) {
+export function step(b: Body, dt: number, physics: Physics, presets: { x: number; y: number; gravity?: number }[]) {
   if (physics.mode === 'orbit') {
     for (const p of presets) {
       const dx = p.x - b.x
       const dy = p.y - b.y
       const r2 = dx * dx + dy * dy + SOFTENING * SOFTENING
-      const k = (GRAVITY / (r2 * Math.sqrt(r2))) * dt
+      const k = ((GRAVITY * (p.gravity ?? 1)) / (r2 * Math.sqrt(r2))) * dt
       b.vx += dx * k
       b.vy += dy * k
     }

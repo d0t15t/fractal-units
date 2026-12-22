@@ -15,6 +15,7 @@ import { MidiControls } from './ui/midi'
 import { Recorder } from './engine/recorder'
 import { CursorPhysics } from './ui/physics'
 import { History } from './model/history'
+import { Scenes } from './ui/scenes'
 import { exportSamples, importSamples, type SampleBundle } from './engine/samples'
 
 const STORAGE_KEY = 'fractal-units.patch'
@@ -76,7 +77,8 @@ function boot() {
   const physics = new CursorPhysics($('#physics'), patch, pad, () => motion.playing)
   const midi = new MidiControls(patch, $<HTMLButtonElement>('#midi'), $('#midi-axes'), toast)
   const undo = new History(patch)
-  if (import.meta.env.DEV) Object.assign((window as unknown as { app: object }).app, { motion, midi, physics, undo })
+  const scenes = new Scenes($('#scenes'), patch)
+  if (import.meta.env.DEV) Object.assign((window as unknown as { app: object }).app, { motion, midi, physics, undo, scenes })
 
   // Undo and redo: toolbar buttons, ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Y elsewhere).
   const mac = /Mac|iPhone|iPad/.test(navigator.platform)
