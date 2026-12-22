@@ -36,4 +36,4 @@ the default macOS location), in a throwaway profile.
   SemiBold (600), in process gold. The font is in `src/assets/fonts/` with its
   licence (SIL Open Font License 1.1), and embedded in the banner and the link
   preview so they don't depend on installed fonts.
-- Tagline: *a modular instrument for granular and feedback sound*.
+- Tagline: *a modular instrument for building sounds*.

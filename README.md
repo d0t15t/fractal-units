@@ -1,10 +1,10 @@
-<p align="center"><img src="docs/logo/banner.svg" alt="Fractal Units: a modular instrument for granular and feedback sound" width="720"></p>
+<p align="center"><img src="docs/logo/banner.svg" alt="Fractal Units: a modular instrument for building sounds" width="720"></p>
 
 # Fractal Units
 
 **Try it: https://d0t15t.github.io/fractal-units/** (desktop Chrome, Edge or Firefox; turn your volume down first)
 
-A modular instrument for granular and feedback sound, in the spirit of classic
+A modular instrument for building sounds, in the spirit of classic
 live-electronics tools: wire modules together on a canvas, then play the whole
 patch from a 2D **morph surface** that blends between saved presets.
 
