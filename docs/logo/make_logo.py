@@ -33,7 +33,7 @@ GREEN = "#7fa37a"  # sources
 PURPLE = "#b48ad6"  # modulation
 BLUE = "#8494b5"  # utilities
 
-TAGLINE = "a modular instrument for granular and feedback sound"
+TAGLINE = "a modular instrument for building sounds"
 
 
 def f(x: float) -> str:
