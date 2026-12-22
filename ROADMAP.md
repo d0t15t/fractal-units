@@ -14,8 +14,9 @@ No milestone scheduled yet: pick one from the idea pool.
 - [v0.5 See the sound](https://github.com/d0t15t/fractal-units/milestone/4): #20 level meters · #18 cable scopes · #19 grain visualiser
 - [v0.6 Solid ground](https://github.com/d0t15t/fractal-units/milestone/5): #21 undo and redo · #22 Looper audio saved with the patch · #23 allocation-free graph rebuilds
 - [v0.7 Perform](https://github.com/d0t15t/fractal-units/milestone/6): #8 preset gravity · #9 multi-touch · #15 scenes
+- [v0.8 Share wider](https://github.com/d0t15t/fractal-units/milestone/7): #17 embed mode · #16 patch gallery
 
-Releases are tagged `v0.1.0`, `v0.3.0` (v0.2 and v0.3 shipped together), `v0.4.0`, `v0.5.0`, `v0.6.0` and `v0.7.0`.
+Releases are tagged `v0.1.0`, `v0.3.0` (v0.2 and v0.3 shipped together), `v0.4.0`, `v0.5.0`, `v0.6.0`, `v0.7.0` and `v0.8.0`.
 
 ## Idea pool
 
@@ -23,7 +24,6 @@ Releases are tagged `v0.1.0`, `v0.3.0` (v0.2 and v0.3 shipped together), `v0.4.0
 |---|---|
 | Morph | #7 several surfaces |
 | Modules | #10 spectral freeze |
-| Sharing | #16 patch gallery · #17 embed mode |
 | Platform | #24 Mac app (Tauri) · #25 CLAP/VST3 plugin · #26 collaborative patching |
 
 ## Phases

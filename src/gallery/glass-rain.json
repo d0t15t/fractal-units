@@ -1,0 +1,361 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "tone-7lifnh",
+      "type": "tone",
+      "x": 30,
+      "y": 30,
+      "params": {
+        "wave": 1,
+        "freq": 220,
+        "gain": 0.45
+      }
+    },
+    {
+      "id": "granulator-c1jxot",
+      "type": "granulator",
+      "x": 260,
+      "y": 30,
+      "params": {
+        "size": 18,
+        "density": 12,
+        "position": 0.3,
+        "spread": 1.5,
+        "pitch": 12,
+        "jitter": 7,
+        "width": 1,
+        "freeze": 0,
+        "mix": 1
+      }
+    },
+    {
+      "id": "resonator-dvne27",
+      "type": "resonator",
+      "x": 490,
+      "y": 30,
+      "params": {
+        "root": 220,
+        "chord": 3,
+        "decay": 3,
+        "bright": 0.7,
+        "mix": 0.7
+      }
+    },
+    {
+      "id": "shimmer-t39o8r",
+      "type": "shimmer",
+      "x": 720,
+      "y": 30,
+      "params": {
+        "shift": 12,
+        "time": 0.5,
+        "feedback": 0.55,
+        "tone": 9000,
+        "mix": 0.2
+      }
+    },
+    {
+      "id": "output-uhlwr6",
+      "type": "output",
+      "x": 950,
+      "y": 30,
+      "params": {
+        "volume": 1
+      }
+    },
+    {
+      "id": "random-6xyoe5",
+      "type": "random",
+      "x": 260,
+      "y": 400,
+      "params": {
+        "rate": 3,
+        "smooth": 0.2
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "c-3ekrvf",
+      "from": "tone-7lifnh",
+      "out": 0,
+      "to": "granulator-c1jxot",
+      "in": 0
+    },
+    {
+      "id": "c-ttnjbr",
+      "from": "granulator-c1jxot",
+      "out": 0,
+      "to": "resonator-dvne27",
+      "in": 0
+    },
+    {
+      "id": "c-8kur6l",
+      "from": "resonator-dvne27",
+      "out": 0,
+      "to": "shimmer-t39o8r",
+      "in": 0
+    },
+    {
+      "id": "c-7xgsp1",
+      "from": "shimmer-t39o8r",
+      "out": 0,
+      "to": "output-uhlwr6",
+      "in": 0
+    }
+  ],
+  "mods": [
+    {
+      "id": "m-m97zoo",
+      "from": "random-6xyoe5",
+      "out": 0,
+      "to": "resonator-dvne27",
+      "param": "bright",
+      "depth": 0.3
+    },
+    {
+      "id": "m-9e7kny",
+      "from": "random-6xyoe5",
+      "out": 0,
+      "to": "granulator-c1jxot",
+      "param": "position",
+      "depth": 0.2
+    }
+  ],
+  "presets": [
+    {
+      "id": "p-2g0ju5",
+      "x": 0.22,
+      "y": 0.25,
+      "values": {
+        "tone-7lifnh": {
+          "wave": 1,
+          "freq": 220,
+          "gain": 0.45
+        },
+        "granulator-c1jxot": {
+          "size": 18,
+          "density": 12,
+          "position": 0.3,
+          "spread": 1.5,
+          "pitch": 12,
+          "jitter": 7,
+          "width": 1,
+          "freeze": 0,
+          "mix": 1
+        },
+        "resonator-dvne27": {
+          "root": 220,
+          "chord": 3,
+          "decay": 3,
+          "bright": 0.7,
+          "mix": 0.7
+        },
+        "shimmer-t39o8r": {
+          "shift": 12,
+          "time": 0.5,
+          "feedback": 0.55,
+          "tone": 9000,
+          "mix": 0.2
+        },
+        "output-uhlwr6": {
+          "volume": 1
+        },
+        "random-6xyoe5": {
+          "rate": 3,
+          "smooth": 0.2
+        }
+      },
+      "label": "drizzle"
+    },
+    {
+      "id": "p-c5xaed",
+      "x": 0.78,
+      "y": 0.3,
+      "values": {
+        "tone-7lifnh": {
+          "wave": 1,
+          "freq": 220,
+          "gain": 0.3
+        },
+        "granulator-c1jxot": {
+          "size": 60,
+          "density": 90,
+          "position": 0.3,
+          "spread": 3,
+          "pitch": 12,
+          "jitter": 7,
+          "width": 1,
+          "freeze": 0,
+          "mix": 1
+        },
+        "resonator-dvne27": {
+          "root": 220,
+          "chord": 3,
+          "decay": 5,
+          "bright": 0.7,
+          "mix": 0.7
+        },
+        "shimmer-t39o8r": {
+          "shift": 12,
+          "time": 0.5,
+          "feedback": 0.72,
+          "tone": 9000,
+          "mix": 0.35
+        },
+        "output-uhlwr6": {
+          "volume": 0.8
+        },
+        "random-6xyoe5": {
+          "rate": 3,
+          "smooth": 0.2
+        }
+      },
+      "label": "downpour"
+    },
+    {
+      "id": "p-6mdsyc",
+      "x": 0.5,
+      "y": 0.8,
+      "values": {
+        "tone-7lifnh": {
+          "wave": 1,
+          "freq": 220,
+          "gain": 0.3
+        },
+        "granulator-c1jxot": {
+          "size": 25,
+          "density": 30,
+          "position": 0.3,
+          "spread": 1.5,
+          "pitch": 24,
+          "jitter": 2,
+          "width": 1,
+          "freeze": 0,
+          "mix": 1
+        },
+        "resonator-dvne27": {
+          "root": 440,
+          "chord": 0,
+          "decay": 3,
+          "bright": 1,
+          "mix": 0.7
+        },
+        "shimmer-t39o8r": {
+          "shift": 12,
+          "time": 0.5,
+          "feedback": 0.55,
+          "tone": 9000,
+          "mix": 0.5
+        },
+        "output-uhlwr6": {
+          "volume": 0.75
+        },
+        "random-6xyoe5": {
+          "rate": 3,
+          "smooth": 0.2
+        }
+      },
+      "label": "frost"
+    }
+  ],
+  "cursor": {
+    "x": 0.22,
+    "y": 0.25
+  },
+  "meta": {
+    "title": "Glass rain",
+    "notes": "Grains of a soft tone, an octave up, fall into a minor chord of resonators and shimmer upwards. A Random source flickers the brightness and moves where the grains are read. Drag between drizzle, downpour and frost; the scenes jump between moods.",
+    "author": "Fractal Units"
+  },
+  "scenes": [
+    {
+      "id": "s-zkm4hq",
+      "name": "calm",
+      "values": {
+        "tone-7lifnh": {
+          "wave": 1,
+          "freq": 220,
+          "gain": 0.45
+        },
+        "granulator-c1jxot": {
+          "size": 18,
+          "density": 12,
+          "position": 0.3,
+          "spread": 1.5,
+          "pitch": 12,
+          "jitter": 7,
+          "width": 1,
+          "freeze": 0,
+          "mix": 1
+        },
+        "resonator-dvne27": {
+          "root": 220,
+          "chord": 3,
+          "decay": 3,
+          "bright": 0.7,
+          "mix": 0.7
+        },
+        "shimmer-t39o8r": {
+          "shift": 12,
+          "time": 0.5,
+          "feedback": 0.55,
+          "tone": 9000,
+          "mix": 0.2
+        },
+        "output-uhlwr6": {
+          "volume": 1
+        },
+        "random-6xyoe5": {
+          "rate": 3,
+          "smooth": 0.2
+        }
+      }
+    },
+    {
+      "id": "s-bc8oze",
+      "name": "storm",
+      "values": {
+        "tone-7lifnh": {
+          "wave": 1,
+          "freq": 220,
+          "gain": 0.3
+        },
+        "granulator-c1jxot": {
+          "size": 60,
+          "density": 90,
+          "position": 0.3,
+          "spread": 3,
+          "pitch": 12,
+          "jitter": 7,
+          "width": 1,
+          "freeze": 0,
+          "mix": 1
+        },
+        "resonator-dvne27": {
+          "root": 220,
+          "chord": 3,
+          "decay": 5,
+          "bright": 0.7,
+          "mix": 0.7
+        },
+        "shimmer-t39o8r": {
+          "shift": 12,
+          "time": 0.5,
+          "feedback": 0.72,
+          "tone": 9000,
+          "mix": 0.35
+        },
+        "output-uhlwr6": {
+          "volume": 0.8
+        },
+        "random-6xyoe5": {
+          "rate": 3,
+          "smooth": 0.2
+        }
+      }
+    }
+  ],
+  "sceneFade": 3
+}

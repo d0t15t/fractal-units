@@ -3,6 +3,7 @@ import { version } from '../package.json'
 import { Patch, type PatchDoc } from './model/patch'
 import { SPECS } from './model/specs'
 import { EXAMPLES, loadExample } from './model/examples'
+import { GALLERY, gallerySubmitUrl } from './model/gallery'
 import { decodePatch, encodePatch, isPatchHash } from './model/share'
 import type { AudioEngine } from './engine/types'
 import { WasmEngine } from './engine/wasmEngine'
@@ -22,10 +23,15 @@ const STORAGE_KEY = 'fractal-units.patch'
 const OLD_STORAGE_KEY = 'loam.patch' // before the rename; read once, then dropped
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!
 
+const params = new URLSearchParams(location.search)
+// ?embed: a stripped-down player for other pages (see `startEmbed`).
+const EMBED = params.has('embed')
+if (EMBED) document.body.classList.add('embed')
+
 const patch = new Patch()
 // The Rust engine is the default; ?engine=webaudio runs the original Web Audio one for comparison.
 const engine: AudioEngine =
-  new URLSearchParams(location.search).get('engine') === 'webaudio' ? new WebAudioEngine(patch) : new WasmEngine(patch)
+  params.get('engine') === 'webaudio' ? new WebAudioEngine(patch) : new WasmEngine(patch)
 
 // Handy from the browser console while developing: app.patch.doc, app.engine, …
 if (import.meta.env.DEV) Object.assign(window, { app: { patch, engine } })
@@ -123,12 +129,31 @@ function boot() {
   $('#capture').onclick = () => patch.capturePreset()
 
   $('#new').onclick = () => confirm('Clear the patch?') && patch.clear()
+  // Built-in examples, the gallery, and a way to send a patch in.
   const examples = $<HTMLSelectElement>('#examples')
-  for (const ex of EXAMPLES) examples.add(new Option(ex.title, ex.id))
-  examples.onchange = () => {
-    const ex = EXAMPLES.find((e) => e.id === examples.value)
+  const group = (label: string, options: HTMLOptionElement[]) => {
+    const g = document.createElement('optgroup')
+    g.label = label
+    g.append(...options)
+    examples.append(g)
+  }
+  group('examples', EXAMPLES.map((ex) => new Option(ex.title, ex.id)))
+  if (GALLERY.length) group('gallery', GALLERY.map((g) => new Option(`${g.title} · ${g.author}`, `gallery:${g.id}`)))
+  group('share', [new Option('send this patch to the gallery…', 'submit')])
+  const replace = (title: string) => !patch.doc.nodes.length || confirm(`Replace the current patch with "${title}"?`)
+  examples.onchange = async () => {
+    const value = examples.value
     examples.value = ''
-    if (ex && (!patch.doc.nodes.length || confirm(`Replace the current patch with "${ex.title}"?`))) loadExample(patch, ex)
+    if (value === 'submit') {
+      const link = `${location.origin}${location.pathname}#${await encodePatch(patch.serialize())}`
+      window.open(gallerySubmitUrl(link, patch.doc.meta?.title ?? 'untitled'), '_blank', 'noopener')
+      toast('Fill in the form on GitHub to send your patch in.')
+      return
+    }
+    const g = GALLERY.find((e) => `gallery:${e.id}` === value)
+    if (g && replace(g.title)) return patch.load(structuredClone(g.doc))
+    const ex = EXAMPLES.find((e) => e.id === value)
+    if (ex && replace(ex.title)) loadExample(patch, ex)
   }
 
   // Title and notes of the current patch (examples have them; New clears them).
@@ -136,6 +161,8 @@ function boot() {
     const meta = patch.doc.meta
     $('#patch-info').hidden = !meta
     $('#patch-title').textContent = meta?.title ?? ''
+    $('#patch-author').hidden = !meta?.author
+    $('#patch-author').textContent = meta?.author ? `by ${meta.author}` : ''
     $('#patch-notes').textContent = meta?.notes ?? ''
   }
   patch.on((e) => e.kind === 'meta' && showMeta())
@@ -152,6 +179,17 @@ function boot() {
     a.download = 'patch.fractal-units.json'
     a.click()
     URL.revokeObjectURL(a.href)
+  }
+  $('#embed').onclick = async () => {
+    const src = `${location.origin}${location.pathname}?embed#${await encodePatch(patch.serialize())}`
+    const title = (patch.doc.meta?.title ?? 'Fractal Units patch').replace(/"/g, '&quot;')
+    const html = `<iframe src="${src}" title="${title}" width="360" height="560" style="border:0;border-radius:8px" allow="autoplay; microphone"></iframe>`
+    try {
+      await navigator.clipboard.writeText(html)
+      toast('Embed code copied: paste it into your page’s HTML.')
+    } catch {
+      prompt('Copy this HTML into your page:', html)
+    }
   }
   $('#share').onclick = async () => {
     const url = `${location.origin}${location.pathname}#${await encodePatch(patch.serialize())}`
@@ -239,6 +277,8 @@ function boot() {
   }
   showPower()
 
+  if (EMBED) return startEmbed(undo)
+
   // Restore the last session, or start with the demo.
   const old = localStorage.getItem(OLD_STORAGE_KEY)
   if (old !== null) {
@@ -288,5 +328,30 @@ function boot() {
       timer = 0
       localStorage.setItem(STORAGE_KEY, JSON.stringify(patch.serialize()))
     }, 500)
+  })
+}
+
+/**
+ * Embed mode plays the patch it was given (a #p= link, or ?example=<id>) and
+ * never reads or writes the visitor's own saved patch.
+ */
+function startEmbed(undo: History) {
+  $('#embed-bar').hidden = false
+  const power = $<HTMLButtonElement>('#embed-power')
+  const showPower = () => {
+    power.textContent = engine.running ? '■ stop' : '▶ play'
+    power.classList.toggle('off', !engine.running)
+  }
+  power.onclick = async () => {
+    await engine.toggle()
+    showPower()
+  }
+  showPower()
+  sharedDoc.then(async (doc) => {
+    if (doc) patch.load(doc)
+    else loadExample(patch, EXAMPLES.find((e) => e.id === params.get('example')) ?? EXAMPLES[0])
+    undo.reset()
+    $('#embed-title').textContent = patch.doc.meta?.title ?? 'Fractal Units'
+    $<HTMLAnchorElement>('#embed-open').href = `${location.origin}${location.pathname}#${await encodePatch(patch.serialize())}`
   })
 }
