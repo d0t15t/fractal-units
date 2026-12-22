@@ -63,6 +63,15 @@ loops don't need a delay module in them.
 
 ## Playing it
 
+- **Together:** press **Together** to open a room and copy its link, then send
+  the link to whoever you want to play with (up to 12 people). Everyone in the
+  room edits the same patch live: modules, cables, knobs, presets, and the
+  morph cursors. Each person hears it on their own computer, so only the edits
+  travel, never the sound. The button shows how many are in the room; click it
+  to leave. Your MIDI mappings stay your own, and Looper audio isn't shared
+  (send the patch file for that). Other people's edits are never in your undo.
+  The room lives on a small relay ([relay/](relay/), at fu.dyss.net) and is
+  gone when the last person leaves.
 - **Undo and redo:** ↶ ↷ in the toolbar, or ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Y on
   Windows and Linux). Covers modules, cables, modulation, parameters, presets,
   MIDI mappings and loading a patch; a slider drag is one step. Moving the
@@ -161,6 +170,7 @@ src/engine/    engines that follow patch events
   webAudioEngine.ts  the original Web Audio engine
 engine/        the Rust crate: graph, modules, C ABI for the worklet
 src-tauri/     the Mac app: Tauri shell, native audio host (audio.rs) on cpal/CoreAudio
+relay/         the relay for playing together (fu.dyss.net), with its deploy files
 src/platform.ts  what differs between the web page and the app (saving files, links)
 public/        logo, favicons and the link preview image (generated)
 docs/logo/     the logo: guide, generator script, README banner

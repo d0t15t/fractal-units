@@ -1,0 +1,32 @@
+# The Fractal Units relay (fu.dyss.net). Runs as an ordinary user with
+# almost no access to the system; nginx in front adds TLS.
+[Unit]
+Description=Fractal Units relay (play together)
+After=network.target
+
+[Service]
+User=ja
+ExecStart=/home/ja/fu-relay/fractal-units-relay
+Environment=FU_RELAY_ADDR=127.0.0.1:8710
+Restart=always
+RestartSec=2
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+MemoryMax=96M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

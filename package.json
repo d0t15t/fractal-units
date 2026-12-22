@@ -1,7 +1,7 @@
 {
   "name": "fractal-units",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.12.0",
   "type": "module",
   "scripts": {
     "build:engine": "cargo build --manifest-path engine/Cargo.toml --target wasm32-unknown-unknown --release && mkdir -p src/engine/wasm && cp engine/target/wasm32-unknown-unknown/release/fractal_units_engine.wasm src/engine/wasm/",

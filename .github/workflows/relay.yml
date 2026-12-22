@@ -1,0 +1,30 @@
+# Tests the relay and builds it as a static Linux binary (musl), kept as a
+# workflow artifact for deploying to the server (see relay/README.md).
+name: Relay
+
+on:
+  push:
+    branches: [main]
+    paths: ['relay/**', '.github/workflows/relay.yml']
+  pull_request:
+    paths: ['relay/**', '.github/workflows/relay.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust target
+        run: rustup target add x86_64-unknown-linux-musl && sudo apt-get install -y musl-tools
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: relay -> target
+      - name: Test
+        run: cargo test --manifest-path relay/Cargo.toml
+      - name: Build
+        run: cargo build --release --target x86_64-unknown-linux-musl --manifest-path relay/Cargo.toml
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fractal-units-relay
+          path: relay/target/x86_64-unknown-linux-musl/release/fractal-units-relay
