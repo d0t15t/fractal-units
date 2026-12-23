@@ -1,6 +1,6 @@
 [package]
 name = "fractal-units-app"
-version = "0.11.0"
+version = "0.13.0"
 description = "Fractal Units as a Mac app"
 publish = false
 repository = "https://github.com/d0t15t/fractal-units"

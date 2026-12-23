@@ -14,9 +14,9 @@ export interface Example {
   notes: string
   /** Modules by a short key used in `cables` and `presets`. */
   nodes: Record<string, { type: string; x: number; y: number; params?: Params }>
-  /** [from, to, input port (default 0)]; every module here has one output. */
+  /** [from, to, input port (default 0)]. `from` is a module's key, or `key.output` for another output than the first. */
   cables: [string, string, number?][]
-  /** Modulation routes: [source, target, target param, depth (-1..1)]. */
+  /** Modulation routes: [source (as in `cables`), target, target param, depth (-1..1)]. */
   mods?: [string, string, string, number][]
   /** Overrides of the modules' base params. A preset leaves everything else at the base. */
   presets: { label: string; x: number; y: number; set: Record<string, Params> }[]
@@ -29,6 +29,22 @@ const WAVE = { sine: 0, triangle: 1, saw: 2, square: 3 }
 const MODE = { lowpass: 0, highpass: 1, bandpass: 2, notch: 3 }
 const SHAPE = { sine: 0, triangle: 1, rampUp: 2, rampDown: 3, square: 4 }
 const CHORD = { octaves: 0, fifths: 1, major: 2, minor: 3, sus4: 4, seventh: 5, cluster: 6 }
+const VOICE = { kick: 0, snare: 1, hat: 2, clap: 3, metal: 4 }
+const DIV = { quarter: 0, eighth: 1, sixteenth: 2 }
+
+/** Sequencer step params: values (0..1) and which steps play. */
+function steps(values: number[], on: (0 | 1)[]): Params {
+  const p: Params = {}
+  values.forEach((v, i) => (p[`v${i + 1}`] = v))
+  on.forEach((g, i) => (p[`g${i + 1}`] = g))
+  return p
+}
+/** A Euclidean rhythm on a 16-step sequencer (length is an option index: 15 = 16 steps). */
+const euclid = (hits: number, rotate = 0): Params => ({ length: 15, mode: 1, hits, rotate })
+/** Pitch on a 0..1 step value when the step's modulation spans `span` semitones. */
+const semis = (list: number[], span: number) => list.map((n) => n / span)
+/** Modulation depth for a 0..1 value to move a param over `span` semitones, given the param's range. */
+const depthFor = (span: number, min: number, max: number) => (span / 12) * Math.log(2) / Math.log(max / min)
 
 // Column and row positions on the canvas.
 const C = [30, 260, 490, 720, 950, 1180]
@@ -283,6 +299,148 @@ export const EXAMPLES: Example[] = [
   },
 
   {
+    id: 'drum-machine',
+    title: 'Drum machine',
+    notes:
+      'One Clock drives four Step Sequencers in Euclidean mode, each striking a Drum. Morph between the presets to blend rhythms: hits, rotation, swing and the drum sounds all change together. Click a sequencer\'s mode to "steps" to draw your own pattern in its grid.',
+    nodes: {
+      clock: { type: 'clock', x: C[0], y: R[0], params: { bpm: 118, division: DIV.sixteenth } },
+      kickSeq: { type: 'sequencer', x: C[1], y: R[0], params: { ...euclid(4), gate: 0.3 } },
+      snareSeq: { type: 'sequencer', x: C[2], y: R[0], params: { ...euclid(2, 4), gate: 0.3 } },
+      hatSeq: { type: 'sequencer', x: C[3], y: R[0], params: { ...euclid(4, 2), gate: 0.3 } },
+      clapSeq: { type: 'sequencer', x: C[4], y: R[0], params: { ...euclid(0), gate: 0.3 } },
+      kick: { type: 'drum', x: C[1], y: R[1], params: { voice: VOICE.kick, decay: 0.45, tone: 0.4, level: 1 } },
+      snare: { type: 'drum', x: C[2], y: R[1], params: { voice: VOICE.snare, decay: 0.25, level: 0.6 } },
+      hat: { type: 'drum', x: C[3], y: R[1], params: { voice: VOICE.hat, decay: 0.08, tone: 0.6, level: 0.45 } },
+      clap: { type: 'drum', x: C[4], y: R[1], params: { voice: VOICE.clap, decay: 0.3, level: 0.55 } },
+      mixer: { type: 'mixer', x: C[5], y: R[1] },
+      delay: { type: 'delay', x: C[5] + 230, y: R[1], params: { time: 0.38, feedback: 0.3, mix: 0.12 } },
+      out: { type: 'output', x: C[5] + 230, y: R[0], params: { volume: 0.6 } },
+    },
+    cables: [
+      ['clock', 'kickSeq'], ['clock', 'snareSeq'], ['clock', 'hatSeq'], ['clock', 'clapSeq'],
+      ['kickSeq', 'kick'], ['snareSeq', 'snare'], ['hatSeq', 'hat'], ['clapSeq', 'clap'],
+      ['kick', 'mixer', 0], ['snare', 'mixer', 1], ['hat', 'mixer', 2], ['clap', 'mixer', 3],
+      ['mixer', 'delay'], ['delay', 'out'],
+    ],
+    presets: [
+      { label: 'four on the floor', x: 0.2, y: 0.25, set: {} },
+      {
+        label: 'broken',
+        x: 0.8,
+        y: 0.25,
+        set: {
+          clock: { swing: 0.18 },
+          kickSeq: euclid(5),
+          snareSeq: euclid(3, 4),
+          hatSeq: { ...euclid(11), gate: 0.15 },
+          clapSeq: euclid(2, 6),
+        },
+      },
+      {
+        label: 'half-time',
+        x: 0.2,
+        y: 0.78,
+        set: {
+          clock: { swing: 0.25 },
+          kickSeq: euclid(3),
+          snareSeq: euclid(1, 8),
+          hatSeq: euclid(6, 1),
+          hat: { decay: 0.2 },
+          delay: { mix: 0.3, feedback: 0.5 },
+        },
+      },
+      {
+        label: 'metal',
+        x: 0.8,
+        y: 0.78,
+        set: {
+          snareSeq: euclid(0),
+          hatSeq: euclid(16),
+          hat: { decay: 0.03, level: 0.35 },
+          clapSeq: euclid(7, 3),
+          clap: { voice: VOICE.metal, tune: 1.6, decay: 0.5, level: 0.4 },
+        },
+      },
+    ],
+  },
+  {
+    id: 'step-melody',
+    title: 'Step melody',
+    notes:
+      'A Step Sequencer plays a tune: its gate opens an Envelope on a Tone, and its value output moves the Tone\'s pitch, set here so the steps land on a two-octave pentatonic scale. The envelope also opens the filter on every note. Drag a step\'s bar to change its note; morph to "another tune" to blend into a second melody.',
+    nodes: {
+      clock: { type: 'clock', x: C[0], y: R[0], params: { bpm: 100, division: DIV.eighth } },
+      seq: {
+        type: 'sequencer',
+        x: C[1],
+        y: R[0],
+        params: { length: 7, mode: 0, gate: 0.6, ...steps(semis([0, 7, 12, 10, 3, 15, 12, 5], 24), [1, 0, 1, 1, 0, 1, 1, 1]) },
+      },
+      tone: { type: 'tone', x: C[1], y: R[1], params: { wave: WAVE.saw, freq: 110, gain: 0.35 } },
+      env: { type: 'envelope', x: C[2], y: R[0], params: { attack: 0.004, release: 0.28 } },
+      filter: { type: 'filter', x: C[3], y: R[0], params: { cutoff: 700, q: 3 } },
+      delay: { type: 'delay', x: C[4], y: R[0], params: { time: 0.45, feedback: 0.45, mix: 0.3 } },
+      out: { type: 'output', x: C[5], y: R[0], params: { volume: 0.9 } },
+    },
+    cables: [
+      ['clock', 'seq'], ['clock.bar', 'seq', 1],
+      ['tone', 'env'], ['seq', 'env', 1],
+      ['env', 'filter'], ['filter', 'delay'], ['delay', 'out'],
+    ],
+    mods: [
+      ['seq.value', 'tone', 'freq', depthFor(24, 20, 5000)],
+      ['env.env', 'filter', 'cutoff', 0.3],
+    ],
+    presets: [
+      { label: 'pluck', x: 0.25, y: 0.3, set: {} },
+      {
+        label: 'bells',
+        x: 0.75,
+        y: 0.3,
+        set: { tone: { wave: WAVE.sine, gain: 0.25 }, env: { release: 1.4 }, filter: { cutoff: 3000 }, delay: { feedback: 0.6, mix: 0.45 }, seq: { gate: 0.3 } },
+      },
+      {
+        label: 'another tune',
+        x: 0.5,
+        y: 0.8,
+        set: {
+          clock: { division: DIV.sixteenth },
+          seq: { length: 11, ...steps(semis([12, 10, 7, 5, 7, 3, 0, 3, 5, 7, 10, 15], 24), [1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 1]) },
+          env: { release: 0.18 },
+        },
+      },
+    ],
+  },
+  {
+    id: 'ringing-rhythms',
+    title: 'Ringing rhythms',
+    notes:
+      'Drums as material. A clap in a five-against-sixteen rhythm rings a Resonator, whose root note follows the same sequencer\'s step values, then climbs through a Shimmer. A kick in three-against-eight keeps time underneath. Morph to "smear" for long washes, to "tight" for a busier, drier pulse.',
+    nodes: {
+      clock: { type: 'clock', x: C[0], y: R[0], params: { bpm: 104, division: DIV.sixteenth } },
+      seq: { type: 'sequencer', x: C[1], y: R[0], params: { ...euclid(5), gate: 0.2, ...steps(semis([0, 3, 7, 5, 0, 10, 7, 3, 12, 7, 5, 3, 0, 5, 7, 10], 12), []) } },
+      kickSeq: { type: 'sequencer', x: C[0], y: R[1], params: { length: 7, mode: 1, hits: 3, gate: 0.3 } },
+      clap: { type: 'drum', x: C[2], y: R[0], params: { voice: VOICE.clap, decay: 0.12, tone: 0.7, level: 0.8 } },
+      kick: { type: 'drum', x: C[1], y: R[1], params: { voice: VOICE.kick, decay: 0.5, level: 0.9 } },
+      res: { type: 'resonator', x: C[3], y: R[0], params: { root: 98, chord: CHORD.minor, decay: 1.8, bright: 0.6, mix: 0.9 } },
+      shimmer: { type: 'shimmer', x: C[4], y: R[0], params: { shift: 12, time: 0.29, feedback: 0.5, mix: 0.35 } },
+      mixer: { type: 'mixer', x: C[4], y: R[1], params: { g1: 0.8, g2: 0.7 } },
+      out: { type: 'output', x: C[5], y: R[1], params: { volume: 0.55 } },
+    },
+    cables: [
+      ['clock', 'seq'], ['clock', 'kickSeq'],
+      ['seq', 'clap'], ['kickSeq', 'kick'],
+      ['clap', 'res'], ['res', 'shimmer'], ['shimmer', 'mixer', 0], ['kick', 'mixer', 1], ['mixer', 'out'],
+    ],
+    mods: [['seq.value', 'res', 'root', depthFor(12, 40, 2000)]],
+    presets: [
+      { label: 'pulse', x: 0.3, y: 0.3, set: {} },
+      { label: 'smear', x: 0.75, y: 0.35, set: { clock: { bpm: 84 }, res: { decay: 5, mix: 1 }, shimmer: { feedback: 0.78, mix: 0.55 }, mixer: { g2: 0.5 } } },
+      { label: 'tight', x: 0.5, y: 0.8, set: { seq: { hits: 9, gate: 0.1 }, res: { decay: 0.45, mix: 0.7 }, shimmer: { mix: 0.1 }, clock: { swing: 0.12 } } },
+    ],
+  },
+  {
     id: 'live-granular',
     title: 'Live granular (microphone)',
     notes:
@@ -310,11 +468,18 @@ export function loadExample(patch: Patch, ex: Example) {
     warnUnknown(ex, key, n.type, n.params)
     ids[key] = patch.addNode(n.type, n.x, n.y, { params: n.params }).id
   }
+  // `key` or `key.output`: the module's id and the output's index.
+  const source = (ref: string): [string, number] => {
+    const [key, port] = ref.split('.')
+    const out = port === undefined ? 0 : spec(ex.nodes[key]?.type ?? '').outputs.indexOf(port)
+    if (out < 0) console.warn(`[${ex.id}] ${key} has no output "${port}"`)
+    return [ids[key], Math.max(0, out)]
+  }
   for (const [from, to, inp = 0] of ex.cables) {
-    if (!patch.connect(ids[from], 0, ids[to], inp)) console.warn(`[${ex.id}] could not connect ${from} → ${to}:${inp}`)
+    if (!patch.connect(...source(from), ids[to], inp)) console.warn(`[${ex.id}] could not connect ${from} → ${to}:${inp}`)
   }
   for (const [from, to, param, depth] of ex.mods ?? []) {
-    if (!patch.addMod(ids[from], 0, ids[to], param, depth)) console.warn(`[${ex.id}] could not modulate ${to}.${param} from ${from}`)
+    if (!patch.addMod(...source(from), ids[to], param, depth)) console.warn(`[${ex.id}] could not modulate ${to}.${param} from ${from}`)
   }
   const keyOf = Object.fromEntries(Object.entries(ids).map(([k, id]) => [id, k]))
   for (const p of ex.presets) {

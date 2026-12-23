@@ -4,7 +4,7 @@ Planning lives in [GitHub issues](https://github.com/d0t15t/fractal-units/issues
 
 ## Next
 
-No milestone scheduled yet: pick one from the idea pool.
+- [v0.12 Play together](https://github.com/d0t15t/fractal-units/milestone/11): #26 collaborative patching, through a relay at fu.dyss.net. Built, waiting for the relay server; it will ship as 0.14.0.
 
 ## Done
 
@@ -18,8 +18,9 @@ No milestone scheduled yet: pick one from the idea pool.
 - [v0.9 Spectral freeze](https://github.com/d0t15t/fractal-units/milestone/8): #10 spectral freeze module
 - [v0.10 Several surfaces](https://github.com/d0t15t/fractal-units/milestone/9): #7 several morph surfaces
 - [v0.11 Mac app](https://github.com/d0t15t/fractal-units/milestone/10): #37 Tauri app shell · #24 native engine on CoreAudio
+- [v0.13 Rhythm](https://github.com/d0t15t/fractal-units/milestone/12): #40 clock · #41 step sequencer · #42 envelope · #43 drum voices
 
-Releases are tagged `v0.1.0`, `v0.3.0` (v0.2 and v0.3 shipped together), `v0.4.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`, `v0.9.0`, `v0.10.0` and `v0.11.0`. From v0.11 on, each release has a Mac app `.dmg` on [GitHub Releases](https://github.com/d0t15t/fractal-units/releases).
+Releases are tagged `v0.1.0`, `v0.3.0` (v0.2 and v0.3 shipped together), `v0.4.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`, `v0.9.0`, `v0.10.0` `v0.11.0` and `v0.13.0`. From v0.11 on, each release has a Mac app `.dmg` on [GitHub Releases](https://github.com/d0t15t/fractal-units/releases).
 
 ## Idea pool
 
