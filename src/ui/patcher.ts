@@ -7,6 +7,7 @@ import { spec } from '../model/specs'
 import { formatParam, fromNorm, toNorm, type ParamSpec } from '../model/params'
 import type { AudioEngine } from '../engine/types'
 import { mountSamplePicker } from './looper'
+import { mountSteps, type StepGrid } from './steps'
 
 export const SVG_NS = 'http://www.w3.org/2000/svg'
 export type Point = { x: number; y: number }
@@ -26,6 +27,7 @@ export class Patcher {
   private layer: HTMLElement
   private nodeEls = new Map<string, HTMLElement>()
   private controls = new Map<string, ParamControl>() // key: `${nodeId}:${param}`
+  private stepGrids = new Map<string, StepGrid>() // node id
   private cables = new Map<string, SVGPathElement>()
   private ends = new Map<string, [Point, Point]>() // cable id → its two ends
   private modCables = new Map<string, SVGPathElement>()
@@ -74,6 +76,7 @@ export class Patcher {
       case 'nodeRemoved':
         this.nodeEls.get(e.id)?.remove()
         this.nodeEls.delete(e.id)
+        this.stepGrids.delete(e.id)
         for (const k of [...this.controls.keys()]) if (k.startsWith(e.id + ':')) this.controls.delete(k)
         break
       case 'modAdded':
@@ -110,6 +113,7 @@ export class Patcher {
         this.ends.delete(e.conn.id)
         break
       case 'param': {
+        this.stepGrids.get(e.id)?.update(e.name, e.value)
         const c = this.controls.get(`${e.id}:${e.name}`)
         if (!c) break
         c.input.value = String(c.spec.options ? e.value : toNorm(c.spec, e.value))
@@ -126,6 +130,7 @@ export class Patcher {
     const el = document.createElement('div')
     el.className = 'node'
     el.dataset.cat = s.category
+    el.dataset.type = s.type
     el.style.left = `${node.x}px`
     el.style.top = `${node.y}px`
     const port = (dir: 'in' | 'out', name: string, i: number) =>
@@ -140,7 +145,8 @@ export class Patcher {
       <div class="extra"></div>`
 
     const params = el.querySelector<HTMLElement>('.params')!
-    for (const p of s.params) params.append(this.renderParam(node, p))
+    for (const p of s.params) if (!p.hidden) params.append(this.renderParam(node, p))
+    if (s.ui === 'steps') this.stepGrids.set(node.id, mountSteps(params, this.patch, node))
 
     el.querySelector<HTMLButtonElement>('.remove')!.onclick = () => this.patch.removeNode(node.id)
     this.makeDraggable(node, el.querySelector('.head')!)
@@ -151,6 +157,11 @@ export class Patcher {
     const extra = el.querySelector<HTMLElement>('.extra')!
     this.engine.mountUI(node.id, extra)
     if (node.type === 'player') mountSamplePicker(extra, this.patch, node.id, this.toast)
+  }
+
+  /** The step grid of a sequencer node, if it has one. */
+  stepGrid(nodeId: string): StepGrid | undefined {
+    return this.stepGrids.get(nodeId)
   }
 
   private renderParam(node: PatchNode, p: ParamSpec): HTMLElement {

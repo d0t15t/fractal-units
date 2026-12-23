@@ -41,6 +41,14 @@ Your patch saves itself as you go. **Save** and **Open…** work with patch file
 - **Modulation:** drag from any output onto a parameter, usually from an LFO,
   Random or Envelope Follower module (the purple ones). Each route gets a depth
   slider under its parameter.
+- **Rhythm:** a **Clock** sends a pulse on every tick and another on the first
+  tick of each bar. Plug it into a **Step Sequencer**, and the sequencer's
+  *gate* into a **Drum** or an **Envelope** (the coral modules). In the
+  sequencer's grid, drag the bars to set each step's value and click the
+  squares to turn steps on; *euclid* mode spreads a number of hits evenly
+  instead. The *value* output can modulate any parameter, such as a Tone's
+  pitch. Steps are ordinary parameters, so the morph surface blends between
+  rhythms and undo, links and playing together include them.
 - **Feedback:** any cable can loop back, with no delay needed in the loop. The
   master bus has a DC blocker and a limiter, so runaway loops stay contained.
 - **Looper audio:** the file you load is kept on your computer, so it's still
@@ -114,9 +122,9 @@ the shaded band is where new grains start.
 
 ## Modules
 
-| Source | Process | Modulation | Utility |
-|---|---|---|---|
-| Tone, Live Input, Looper (audio file) | Granulator, Feedback Delay, Filter, Ring Mod, Resonator, Shimmer, Wavefolder, Spectral Freeze | LFO, Random, Envelope Follower | Mixer (4→1), Output |
+| Source | Process | Modulation | Rhythm | Utility |
+|---|---|---|---|---|
+| Tone, Live Input, Looper (audio file) | Granulator, Feedback Delay, Filter, Ring Mod, Resonator, Shimmer, Wavefolder, Spectral Freeze | LFO, Random, Envelope Follower | Clock, Step Sequencer (16 steps, Euclidean mode), Envelope, Drum (kick, snare, hi-hat, clap, metal) | Mixer (4→1), Output |
 
 ## Examples
 
@@ -131,6 +139,9 @@ the shaded band is where new grains start.
 | Movement (modulation) | LFO and Random modules moving filter, grain pitch and delay time |
 | Singing resonators | wavefolder, resonator chord, shimmer echoes and an envelope follower together |
 | Frozen chords | Spectral Freeze holding a moment of a grain cloud as an endless chord, clean or drifting |
+| Drum machine | one Clock, four Euclidean sequencers and four drums; morph between rhythms |
+| Step melody | a sequencer playing a pentatonic tune through an Envelope, its envelope opening the filter |
+| Ringing rhythms | a clap rhythm ringing a Resonator whose root follows the steps, through a Shimmer |
 | Live granular | granulating the microphone, including freeze (use headphones) |
 
 ## How it works
@@ -142,9 +153,9 @@ back reads the previous block, which is what makes feedback without a delay
 possible.
 
 The original Web Audio engine is still there for comparison (`?engine=webaudio`
-in the URL). It has only the first nine modules (no modulation, Resonator,
-Shimmer, Wavefolder or Spectral Freeze), no meters or scopes, and feedback
-loops there need a delay.
+in the URL). It has only the first nine modules (no modulation, rhythm,
+Resonator, Shimmer, Wavefolder or Spectral Freeze), no meters or scopes, and
+feedback loops there need a delay.
 
 ## Developing
 

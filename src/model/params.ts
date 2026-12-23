@@ -12,6 +12,8 @@ export interface ParamSpec {
   unit?: string
   /** Discrete choice; the value is the option's index (min 0, max length-1). */
   options?: string[]
+  /** Edited by the module's own editor (see `ModuleSpec.ui`), not by a slider. */
+  hidden?: boolean
 }
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n))
