@@ -7,6 +7,7 @@ mod effects;
 mod granulator;
 mod modulation;
 mod resonator;
+pub mod rhythm;
 mod shaping;
 mod shimmer;
 mod sources;
@@ -104,6 +105,17 @@ pub const MODULES: &[ModuleInfo] = &[
         params: &["freeze", "blur", "drift", "mix"],
         create: make::<spectral::Spectral>,
     },
+    ModuleInfo { name: "clock", inputs: 0, outputs: 2, params: &["bpm", "division", "swing"], create: make::<rhythm::Clock> },
+    ModuleInfo { name: "sequencer", inputs: 2, outputs: 2, params: SEQUENCER_PARAMS, create: make::<rhythm::Sequencer> },
+    ModuleInfo { name: "envelope", inputs: 2, outputs: 2, params: &["attack", "release", "hold"], create: make::<rhythm::Envelope> },
+    ModuleInfo { name: "drum", inputs: 1, outputs: 1, params: &["voice", "tune", "decay", "tone", "level"], create: make::<rhythm::Drum> },
+];
+
+/// The sequencer's settings, then a value and a gate for each of its 16 steps.
+const SEQUENCER_PARAMS: &[&str] = &[
+    "length", "mode", "hits", "rotate", "gate", //
+    "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14", "v15", "v16", //
+    "g1", "g2", "g3", "g4", "g5", "g6", "g7", "g8", "g9", "g10", "g11", "g12", "g13", "g14", "g15", "g16",
 ];
 
 /// Player commands.

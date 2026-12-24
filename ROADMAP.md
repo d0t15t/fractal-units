@@ -19,8 +19,9 @@ No milestone scheduled yet: pick one from the idea pool.
 - [v0.10 Several surfaces](https://github.com/d0t15t/fractal-units/milestone/9): #7 several morph surfaces
 - [v0.11 Mac app](https://github.com/d0t15t/fractal-units/milestone/10): #37 Tauri app shell · #24 native engine on CoreAudio
 - [v0.12 Play together](https://github.com/d0t15t/fractal-units/milestone/11): #26 collaborative patching, through a relay at fu.dyss.net
+- [v0.13 Rhythm](https://github.com/d0t15t/fractal-units/milestone/12): #40 clock · #41 step sequencer · #42 envelope · #43 drum voices
 
-Each milestone is a release, tagged `v0.<minor>.0` (v0.2 and v0.3 shipped together as `v0.3.0`); see [GitHub Releases](https://github.com/d0t15t/fractal-units/releases), where each release from v0.11 on has a Mac app `.dmg`.
+Each milestone is a release, tagged `v0.<minor>.0` (v0.2 and v0.3 shipped together as `v0.3.0`; v0.13 Rhythm shipped before v0.12 Play together, which was released as `v0.14.0`); see [GitHub Releases](https://github.com/d0t15t/fractal-units/releases), where each release from v0.11 on has a Mac app `.dmg`.
 
 ## Idea pool
 

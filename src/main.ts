@@ -71,6 +71,10 @@ sharedDoc.then((doc) => {
 })
 
 $('#version').textContent = `v${version}`
+// Links to the repo: a new tab in the browser, the default browser in the Mac app.
+for (const a of document.querySelectorAll<HTMLAnchorElement>('a.repo')) {
+  a.addEventListener('click', (e) => { e.preventDefault(); openExternal(a.href) })
+}
 
 $('#start').addEventListener('click', async () => {
   $('#start').textContent = 'starting…'
@@ -125,7 +129,7 @@ function boot() {
 
   // Add-module menu, grouped by category.
   const add = $<HTMLSelectElement>('#add')
-  for (const cat of ['source', 'process', 'modulation', 'utility'] as const) {
+  for (const cat of ['source', 'process', 'modulation', 'rhythm', 'utility'] as const) {
     const group = document.createElement('optgroup')
     group.label = cat
     for (const s of SPECS.filter((s) => s.category === cat)) group.append(new Option(s.label, s.type))

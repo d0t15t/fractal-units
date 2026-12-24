@@ -4,4 +4,4 @@ version = 4
 
 [[package]]
 name = "fractal-units-engine"
-version = "0.12.0"
+version = "0.14.0"

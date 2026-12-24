@@ -13,6 +13,7 @@
   --process: #c8a26b;
   --utility: #8494b5;
   --modulation: #b48ad6;
+  --rhythm: #d98b7a;
   color-scheme: dark;
   font: 12px/1.4 ui-sans-serif, system-ui, -apple-system, sans-serif;
   color: var(--ink);
@@ -35,6 +36,10 @@ button:disabled { opacity: 0.4; cursor: default; }
 .logo img { display: block; }
 #toolbar button.icon { min-width: 30px; padding-inline: 6px; font-size: 15px; }
 #toolbar button:disabled { opacity: 0.35; cursor: default; }
+#toolbar .repo { display: inline-flex; padding: 4px 2px 4px 6px; color: var(--muted); opacity: 0.6; }
+#toolbar .repo:hover, #toolbar .repo:focus-visible { color: var(--ink); opacity: 1; }
+#start-overlay a.repo { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+#start-overlay a.repo:hover { color: var(--ink); }
 .sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
 .spacer { flex: 1; }
 .power { border-color: var(--source); }
@@ -58,6 +63,23 @@ main { flex: 1; display: flex; min-height: 0; }
 .node[data-cat='source'] { --cat: var(--source); }
 .node[data-cat='process'] { --cat: var(--process); }
 .node[data-cat='utility'] { --cat: var(--utility); }
+.node[data-cat='rhythm'] { --cat: var(--rhythm); }
+/* Gates run at full scale by design: no warning colours, like modulation sources. */
+.node:is([data-type='clock'], [data-type='sequencer']) .meter i { background: var(--rhythm); }
+.node:is([data-type='clock'], [data-type='sequencer']) .meter b { background: var(--ink); }
+
+/* Step sequencer grid (#41) */
+.steps { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; margin-top: 4px; user-select: none; touch-action: none; }
+.step { display: flex; flex-direction: column; gap: 2px; }
+.step .bar { position: relative; height: 38px; background: color-mix(in srgb, var(--line) 60%, transparent); border-radius: 2px; cursor: ns-resize; overflow: hidden; }
+.step .bar i { position: absolute; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--rhythm) 55%, transparent); pointer-events: none; }
+.step .gate { height: 10px; padding: 0; border: 1px solid var(--line); border-radius: 2px; background: transparent; cursor: pointer; }
+.step .gate.on { background: var(--rhythm); border-color: var(--rhythm); }
+.step:nth-child(4n + 1) .gate { border-color: color-mix(in srgb, var(--ink) 35%, var(--line)); }
+.step.off { opacity: 0.25; }
+.step.now .bar { outline: 1px solid var(--ink); }
+.step.now .gate.on { background: var(--ink); border-color: var(--ink); }
+.steps.euclid .gate { cursor: default; }
 .node[data-cat='modulation'] { --cat: var(--modulation); }
 .title { font-weight: 600; }
 .remove { border: none; background: none; color: var(--muted); padding: 0 4px; font-size: 15px; line-height: 1; }
