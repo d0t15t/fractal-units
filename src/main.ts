@@ -118,7 +118,7 @@ function boot() {
 
   // Add-module menu, grouped by category.
   const add = $<HTMLSelectElement>('#add')
-  for (const cat of ['source', 'process', 'modulation', 'utility'] as const) {
+  for (const cat of ['source', 'process', 'modulation', 'rhythm', 'utility'] as const) {
     const group = document.createElement('optgroup')
     group.label = cat
     for (const s of SPECS.filter((s) => s.category === cat)) group.append(new Option(s.label, s.type))

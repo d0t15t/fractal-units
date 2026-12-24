@@ -53,9 +53,9 @@ Inside the app, `?engine=wasm` runs the browser engine instead, for comparison.
 
 ## Modules
 
-| Source | Process | Modulation | Utility |
-|---|---|---|---|
-| Tone, Live Input, Looper (audio file) | Granulator, Feedback Delay, Filter, Ring Mod, Resonator, Shimmer, Wavefolder, Spectral Freeze | LFO, Random, Envelope Follower | Mixer (4→1), Output |
+| Source | Process | Modulation | Rhythm | Utility |
+|---|---|---|---|---|
+| Tone, Live Input, Looper (audio file) | Granulator, Feedback Delay, Filter, Ring Mod, Resonator, Shimmer, Wavefolder, Spectral Freeze | LFO, Random, Envelope Follower | Clock, Step Sequencer (16 steps, Euclidean mode), Envelope, Drum (kick, snare, hi-hat, clap, metal) | Mixer (4→1), Output |
 
 The master bus has a DC blocker and a limiter. Any cable can form a feedback
 loop: in the Rust engine a backward edge reads the previous 128-frame block, so
@@ -73,6 +73,14 @@ loops don't need a delay module in them.
 - **Modulation:** drag from any output onto a parameter, usually from an LFO or
   Random module. Each route gets a depth slider under its parameter. An Envelope
   Follower turns one sound's loudness into modulation for another. Rust engine only.
+- **Rhythm:** a **Clock** sends a pulse on every tick and another on the first
+  tick of each bar. Plug it into a **Step Sequencer**, and the sequencer's
+  *gate* into a **Drum** or an **Envelope** (the coral modules). In the
+  sequencer's grid, drag the bars to set each step's value and click the
+  squares to turn steps on; *euclid* mode spreads a number of hits evenly
+  instead. The *value* output can modulate any parameter, such as a Tone's
+  pitch. Steps are ordinary parameters, so the morph surface blends between
+  rhythms, and undo and patch links include them. Rust engine only.
 - **Preset gravity:** drag a preset's dashed ring (or scroll over it) to make
   it pull harder or softer in the blend, from ¼× to 4×. Orbiting cursors feel
   it too. Double-click the ring to reset it.
@@ -127,6 +135,9 @@ sidebar and labelled presets on the morph surface:
 | Movement (modulation) | LFO and Random modules moving filter, grain pitch and delay time |
 | Singing resonators | wavefolder, resonator chord, shimmer echoes and an envelope follower together (Rust engine only) |
 | Frozen chords | Spectral Freeze holding a moment of a grain cloud as an endless chord, clean or drifting (Rust engine only) |
+| Drum machine | one Clock, four Euclidean sequencers and four drums; morph between rhythms (Rust engine only) |
+| Step melody | a sequencer playing a pentatonic tune through an Envelope, its envelope opening the filter (Rust engine only) |
+| Ringing rhythms | a clap rhythm ringing a Resonator whose root follows the steps, through a Shimmer (Rust engine only) |
 | Live granular | granulating the microphone, including freeze (use headphones) |
 
 Examples are plain data in `src/model/examples.ts`.

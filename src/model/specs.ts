@@ -8,13 +8,18 @@ import type { ParamSpec } from './params'
 export interface ModuleSpec {
   type: string
   label: string
-  category: 'source' | 'process' | 'utility' | 'modulation'
+  category: 'source' | 'process' | 'utility' | 'modulation' | 'rhythm'
+  /** A custom editor for some of the params (they get no slider): 'steps' draws the sequencer's grid. */
+  ui?: 'steps'
   inputs: string[]
   outputs: string[]
   params: ParamSpec[]
 }
 
 const onOff = ['off', 'on']
+const count = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i))
+/** The sequencer's step numbers, 1..16. */
+export const STEP_INDEX = Array.from({ length: 16 }, (_, i) => i + 1)
 
 export const SPECS: ModuleSpec[] = [
   {
@@ -147,6 +152,44 @@ export const SPECS: ModuleSpec[] = [
       { name: 'attack', label: 'attack', min: 1, max: 500, default: 10, curve: 'exp', unit: 'ms' },
       { name: 'release', label: 'release', min: 10, max: 3000, default: 200, curve: 'exp', unit: 'ms' },
       { name: 'gain', label: 'gain', min: 0.5, max: 20, default: 4, curve: 'exp', unit: '×' },
+    ],
+  },
+  {
+    type: 'clock', label: 'Clock', category: 'rhythm', inputs: [], outputs: ['clock', 'bar'],
+    params: [
+      { name: 'bpm', label: 'tempo', min: 40, max: 240, default: 120, unit: 'BPM' },
+      { name: 'division', label: 'division', min: 0, max: 3, default: 2, options: ['1/4', '1/8', '1/16', '1/32'] },
+      { name: 'swing', label: 'swing', min: 0, max: 0.5, default: 0 },
+    ],
+  },
+  {
+    type: 'sequencer', label: 'Step Sequencer', category: 'rhythm', inputs: ['clock', 'reset'], outputs: ['gate', 'value'], ui: 'steps',
+    params: [
+      { name: 'length', label: 'steps', min: 0, max: 15, default: 15, options: count(1, 16) },
+      { name: 'mode', label: 'mode', min: 0, max: 1, default: 0, options: ['steps', 'euclid'] },
+      { name: 'hits', label: 'hits', min: 0, max: 16, default: 4, options: count(0, 16) },
+      { name: 'rotate', label: 'rotate', min: 0, max: 15, default: 0, options: count(0, 15) },
+      { name: 'gate', label: 'gate length', min: 0.01, max: 1, default: 0.5 },
+      ...STEP_INDEX.map((i) => ({ name: `v${i}`, label: `step ${i}`, min: 0, max: 1, default: 0.5, hidden: true })),
+      ...STEP_INDEX.map((i) => ({ name: `g${i}`, label: `step ${i} on`, min: 0, max: 1, default: i % 4 === 1 ? 1 : 0, options: onOff, hidden: true })),
+    ],
+  },
+  {
+    type: 'envelope', label: 'Envelope', category: 'rhythm', inputs: ['in', 'gate'], outputs: ['out', 'env'],
+    params: [
+      { name: 'attack', label: 'attack', min: 0.001, max: 2, default: 0.005, curve: 'exp', unit: 's' },
+      { name: 'release', label: 'release', min: 0.01, max: 8, default: 0.3, curve: 'exp', unit: 's' },
+      { name: 'hold', label: 'shape', min: 0, max: 1, default: 0, options: ['one-shot', 'held'] },
+    ],
+  },
+  {
+    type: 'drum', label: 'Drum', category: 'rhythm', inputs: ['strike'], outputs: ['out'],
+    params: [
+      { name: 'voice', label: 'voice', min: 0, max: 4, default: 0, options: ['kick', 'snare', 'hi-hat', 'clap', 'metal'] },
+      { name: 'tune', label: 'tune', min: 0.25, max: 4, default: 1, curve: 'exp', unit: '×' },
+      { name: 'decay', label: 'decay', min: 0.02, max: 3, default: 0.4, curve: 'exp', unit: 's' },
+      { name: 'tone', label: 'tone', min: 0, max: 1, default: 0.5 },
+      { name: 'level', label: 'level', min: 0, max: 1.5, default: 0.8 },
     ],
   },
 ]

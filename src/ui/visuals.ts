@@ -102,6 +102,18 @@ export class Visuals {
     if (this.scopesOn) this.drawScopes(t)
     this.drawPeek(t)
     this.drawGrains(t, now)
+    this.drawSteps(t)
+  }
+
+  // ── sequencer playhead (#41) ──────────────────────────────────────────
+
+  /** Light each sequencer's playing step; its telemetry starts with that step (-1: none yet). */
+  private drawSteps(t: Telemetry) {
+    for (const node of this.patch.doc.nodes) {
+      if (node.type !== 'sequencer') continue
+      const data = t.extra(node.id)
+      this.patcher.stepGrid(node.id)?.play(data && data.length > 0 ? data[0] : -1)
+    }
   }
 
   // ── meters (#20) ──────────────────────────────────────────────────────
