@@ -64,6 +64,10 @@ sharedDoc.then((doc) => {
 })
 
 $('#version').textContent = `v${version}`
+// Links to the repo: a new tab in the browser, the default browser in the Mac app.
+for (const a of document.querySelectorAll<HTMLAnchorElement>('a.repo')) {
+  a.addEventListener('click', (e) => { e.preventDefault(); openExternal(a.href) })
+}
 
 $('#start').addEventListener('click', async () => {
   $('#start').textContent = 'starting…'
