@@ -9,7 +9,7 @@
 //   step that changes the presets (a capture, loading a patch) puts the cursor back.
 // - Loading a patch or an example is a step too, so it can be undone.
 
-import type { Connection, ModRoute, Patch, PatchDoc, PatchEvent, PatchNode } from './patch'
+import type { Patch, PatchDoc, PatchEvent, PatchNode } from './patch'
 
 /** The document as undo sees it. The cursor rides along but never makes a step. */
 type Snapshot = PatchDoc
@@ -144,44 +144,9 @@ export class History {
 
   /** Make the patch go from `from` to `to`, touching only what differs between them. */
   private apply(from: Snapshot, to: Snapshot) {
-    const p = this.patch
     this.applying = true
     try {
-      const nodesFrom = byId(from.nodes)
-      const nodesTo = byId(to.nodes)
-      const connsTo = byId(to.connections)
-      const modsTo = byId(to.mods)
-
-      // Removals first (removing a module also removes its cables and routes).
-      for (const m of from.mods ?? []) if (!modsTo.has(m.id)) p.removeMod(m.id)
-      for (const c of from.connections) if (!connsTo.has(c.id)) p.disconnect(c.id)
-      for (const n of from.nodes) if (!nodesTo.has(n.id)) p.removeNode(n.id)
-
-      // Modules that come back keep their ids, so cables, routes and presets find them.
-      to.nodes.forEach((n, index) => {
-        if (!nodesFrom.has(n.id) && !p.getNode(n.id)) p.addNode(n.type, n.x, n.y, { id: n.id, params: n.params, index, sample: n.sample })
-      })
-
-      const connsFrom = byId(from.connections)
-      for (const c of to.connections) if (!connsFrom.has(c.id)) this.reconnect(c)
-      const modsFrom = byId(from.mods)
-      for (const m of to.mods ?? []) {
-        const before = modsFrom.get(m.id)
-        if (!before) this.remod(m)
-        else if (before.depth !== m.depth) p.setModDepth(m.id, m.depth)
-      }
-
-      // Surfaces, then presets (and with them the cursors), before parameters,
-      // since they decide which surface blends what, and re-blend.
-      if (!same(surfaceContent(from), surfaceContent(to))) p.setSurfaces(to.surfaces)
-      if (!same(from.presets, to.presets)) p.setPresets(to.presets, to.cursor)
-      // Positions and values last, compared with the patch as it now is.
-      for (const n of to.nodes) this.updateNode(n)
-      if (!same(from.midi ?? [], to.midi ?? [])) p.setMidi(to.midi ?? [])
-      if (!same(from.meta, to.meta)) p.setMeta(to.meta)
-      if (!same(from.motion, to.motion)) p.setMotion(to.motion)
-      if (!same(from.physics, to.physics)) p.setPhysics(to.physics)
-      if (!same(from.scenes, to.scenes) || from.sceneFade !== to.sceneFade) p.setScenes(to.scenes, to.sceneFade)
+      applyDoc(this.patch, from, to)
     } finally {
       this.applying = false
     }
@@ -189,20 +154,75 @@ export class History {
     this.base = this.snapshot()
   }
 
-  private updateNode(to: PatchNode) {
-    const p = this.patch
-    const now = p.getNode(to.id)
-    if (!now) return
-    if (now.x !== to.x || now.y !== to.y) p.moveNode(to.id, to.x, to.y)
-    if (!same(now.sample, to.sample)) p.setSample(to.id, to.sample)
-    for (const [name, v] of Object.entries(to.params)) if (now.params[name] !== v) p.setParam(to.id, name, v)
+  /**
+   * Take changes that came from elsewhere (another player) into the current
+   * state without making them a step. Call `commit()` before making them, so
+   * edits of one's own stay separate steps.
+   */
+  absorb() {
+    this.cancelPending()
+    this.base = this.snapshot()
+    this.changed()
+  }
+}
+
+/**
+ * Make the patch go from `from` to `to` through the normal Patch methods,
+ * touching only what differs between them (undo, redo, and documents from
+ * other players).
+ *
+ * `merge`: the patch may have moved on from `from` (someone else's edits
+ * arrived meanwhile). Then module positions and values are set only where
+ * `to` differs from `from`, so changes made since are kept; otherwise they
+ * are made to match `to`.
+ */
+export function applyDoc(p: Patch, from: Snapshot, to: Snapshot, merge = false) {
+  const nodesFrom = byId(from.nodes)
+  const nodesTo = byId(to.nodes)
+  const connsTo = byId(to.connections)
+  const modsTo = byId(to.mods)
+
+  // Removals first (removing a module also removes its cables and routes).
+  for (const m of from.mods ?? []) if (!modsTo.has(m.id)) p.removeMod(m.id)
+  for (const c of from.connections) if (!connsTo.has(c.id)) p.disconnect(c.id)
+  for (const n of from.nodes) if (!nodesTo.has(n.id)) p.removeNode(n.id)
+
+  // Modules that come back keep their ids, so cables, routes and presets find them.
+  to.nodes.forEach((n, index) => {
+    if (!nodesFrom.has(n.id) && !p.getNode(n.id)) p.addNode(n.type, n.x, n.y, { id: n.id, params: n.params, index, sample: n.sample })
+  })
+
+  const connsFrom = byId(from.connections)
+  for (const c of to.connections) if (!connsFrom.has(c.id)) p.connect(c.from, c.out, c.to, c.in, c.id)
+  const modsFrom = byId(from.mods)
+  for (const m of to.mods ?? []) {
+    const before = modsFrom.get(m.id)
+    if (!before) p.addMod(m.from, m.out, m.to, m.param, m.depth, m.id)
+    else if (before.depth !== m.depth) p.setModDepth(m.id, m.depth)
   }
 
-  private reconnect(c: Connection) {
-    this.patch.connect(c.from, c.out, c.to, c.in, c.id)
-  }
+  // Surfaces, then presets (and with them the cursors), before parameters,
+  // since they decide which surface blends what, and re-blend.
+  if (!same(surfaceContent(from), surfaceContent(to))) p.setSurfaces(to.surfaces)
+  if (!same(from.presets, to.presets)) p.setPresets(to.presets, to.cursor)
+  // Positions and values last, compared with the patch as it now is.
+  for (const n of to.nodes) updateNode(p, n, merge ? nodesFrom.get(n.id) : undefined)
+  if (!same(from.midi ?? [], to.midi ?? [])) p.setMidi(to.midi ?? [])
+  if (!same(from.meta, to.meta)) p.setMeta(to.meta)
+  if (!same(from.motion, to.motion)) p.setMotion(to.motion)
+  if (!same(from.physics, to.physics)) p.setPhysics(to.physics)
+  if (!same(from.scenes, to.scenes) || from.sceneFade !== to.sceneFade) p.setScenes(to.scenes, to.sceneFade)
+}
 
-  private remod(m: ModRoute) {
-    this.patch.addMod(m.from, m.out, m.to, m.param, m.depth, m.id)
+/** Bring a module to `to`; with `was` (merging), only what changed from `was`. */
+function updateNode(p: Patch, to: PatchNode, was?: PatchNode) {
+  const now = p.getNode(to.id)
+  if (!now) return
+  const moved = was ? was.x !== to.x || was.y !== to.y : true
+  if (moved && (now.x !== to.x || now.y !== to.y)) p.moveNode(to.id, to.x, to.y)
+  if ((!was || !same(was.sample, to.sample)) && !same(now.sample, to.sample)) p.setSample(to.id, to.sample)
+  for (const [name, v] of Object.entries(to.params)) {
+    if (was && was.params[name] === v) continue
+    if (now.params[name] !== v) p.setParam(to.id, name, v)
   }
 }

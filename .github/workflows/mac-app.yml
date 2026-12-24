@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -41,7 +41,7 @@ jobs:
           dmg=$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
           tag="${GITHUB_REF_NAME}"
           git fetch --force origin "refs/tags/$tag:refs/tags/$tag"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --verify-tag --title "Fractal Units $tag" --notes "$(git tag -l --format='%(contents)' "$tag")"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --verify-tag --title "Fractal Units $tag: $(git tag -l --format='%(contents:subject)' "$tag" | sed 's/^v[0-9.]*: //')" --notes "$(git tag -l --format='%(contents:body)' "$tag")"
           gh release upload "$tag" "$dmg" --clobber
       - uses: actions/upload-artifact@v7
         with:

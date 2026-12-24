@@ -4,7 +4,7 @@ Planning lives in [GitHub issues](https://github.com/d0t15t/fractal-units/issues
 
 ## Next
 
-- [v0.12 Play together](https://github.com/d0t15t/fractal-units/milestone/11): #26 collaborative patching, through a relay at fu.dyss.net. Built, waiting for the relay server; it will ship as 0.14.0.
+No milestone scheduled yet: pick one from the idea pool.
 
 ## Done
 
@@ -18,20 +18,21 @@ Planning lives in [GitHub issues](https://github.com/d0t15t/fractal-units/issues
 - [v0.9 Spectral freeze](https://github.com/d0t15t/fractal-units/milestone/8): #10 spectral freeze module
 - [v0.10 Several surfaces](https://github.com/d0t15t/fractal-units/milestone/9): #7 several morph surfaces
 - [v0.11 Mac app](https://github.com/d0t15t/fractal-units/milestone/10): #37 Tauri app shell · #24 native engine on CoreAudio
+- [v0.12 Play together](https://github.com/d0t15t/fractal-units/milestone/11): #26 collaborative patching, through a relay at fu.dyss.net
 - [v0.13 Rhythm](https://github.com/d0t15t/fractal-units/milestone/12): #40 clock · #41 step sequencer · #42 envelope · #43 drum voices
 
-Releases are tagged `v0.1.0`, `v0.3.0` (v0.2 and v0.3 shipped together), `v0.4.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`, `v0.9.0`, `v0.10.0` `v0.11.0` and `v0.13.0`. From v0.11 on, each release has a Mac app `.dmg` on [GitHub Releases](https://github.com/d0t15t/fractal-units/releases).
+Each milestone is a release, tagged `v0.<minor>.0` (v0.2 and v0.3 shipped together as `v0.3.0`; v0.13 Rhythm shipped before v0.12 Play together, which was released as `v0.14.0`); see [GitHub Releases](https://github.com/d0t15t/fractal-units/releases), where each release from v0.11 on has a Mac app `.dmg`.
 
 ## Idea pool
 
 | Area | Issues |
 |---|---|
-| Platform | #25 CLAP/VST3 plugin · #26 collaborative patching |
+| Platform | #25 CLAP/VST3 plugin |
 
 ## Phases
 
 1. **Browser prototype** (done): TypeScript patcher on Web Audio.
 2. **Rust engine in WebAssembly** (done): the whole graph in one AudioWorklet.
 3. **Mac app** (done in v0.11): the same engine natively through CoreAudio.
-
-Commit messages that say `Closes #N` close the issue when they land on `main`.
+4. **Playing together** (done in v0.12): several people in one patch, through a small relay.
+5. **Plugin** (#25): the engine inside DAWs as a CLAP/VST3 plugin. Needs a licence decision first, since the usual Rust plugin toolkit makes VST3 builds GPLv3.

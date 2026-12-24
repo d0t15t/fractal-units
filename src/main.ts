@@ -9,6 +9,7 @@ import { decodePatch, encodePatch, isPatchHash } from './model/share'
 import type { AudioEngine, Recording } from './engine/types'
 import { WasmEngine } from './engine/wasmEngine'
 import { NativeEngine } from './engine/nativeEngine'
+import { newRoomName, RELAY, roomFromHash, Together, type TogetherState } from './ui/together'
 import { WebAudioEngine } from './engine/webAudioEngine'
 import { Patcher } from './ui/patcher'
 import { Visuals } from './ui/visuals'
@@ -57,6 +58,12 @@ const sharedDoc: Promise<PatchDoc | null> = isPatchHash(location.hash)
       return null
     })
   : Promise.resolve(null)
+// A room link (#room=…) joins people playing a patch together.
+const roomToJoin = roomFromHash(location.hash)
+if (roomToJoin) {
+  $('#start-shared').hidden = false
+  $('#start-shared').textContent = 'Joining a room to play a patch together.'
+}
 sharedDoc.then((doc) => {
   if (!doc) return
   $('#start-shared').hidden = false
@@ -323,6 +330,8 @@ function boot() {
     }
   })
 
+  mountTogether(undo)
+
   // Autosave, at most every half second. (A debounce would never fire while
   // a morph loop keeps changing the patch.)
   let timer = 0
@@ -382,4 +391,51 @@ async function mountDeviceMenu(native: NativeEngine) {
   }
   $('#power').after(select)
   await fill()
+}
+
+/** Playing together: the toolbar button, and joining from a room link. */
+function mountTogether(undo: History) {
+  const together = new Together(patch, undo, params.get('relay') ?? RELAY)
+  const btn = $<HTMLButtonElement>('#together')
+  const linkFor = (room: string) => `${appUrl()}#room=${room}`
+  together.onState = (s: TogetherState) => {
+    btn.classList.toggle('on', s.kind === 'on')
+    btn.classList.toggle('lost', s.kind === 'lost')
+    btn.textContent = s.kind === 'off' ? 'Together' : s.kind === 'connecting' ? 'together…' : s.kind === 'on' ? `together · ${s.peers}` : 'together ⚠'
+    btn.title = s.kind === 'off' ? 'Play this patch together with others: copies a link to a room' : s.kind === 'lost' ? `${s.why}. Click to leave the room.` : `In a room (${linkFor(s.room)}). Click to leave.`
+    if (s.kind === 'lost' && !s.why.includes('retrying')) toast(`Couldn't play together: ${s.why}.`)
+  }
+  together.onJoined = (doc) => toast(`Joined${doc.meta?.title ? ` "${doc.meta.title}"` : ' the room'}: everyone here edits the same patch.`)
+  const join = (room: string, own: boolean) => {
+    if (!own) {
+      // Keep the previous session one step back, since the room's patch replaces it.
+      const current = localStorage.getItem(STORAGE_KEY)
+      if (current) localStorage.setItem(`${STORAGE_KEY}.before-room`, current)
+    }
+    together.join(room, own)
+  }
+  btn.onclick = async () => {
+    if (together.state.kind !== 'off') {
+      if (!confirm('Leave the room? Your patch stays as it is.')) return
+      together.leave()
+      history.replaceState(null, '', location.pathname + location.search)
+      return
+    }
+    const room = newRoomName()
+    history.replaceState(null, '', `${location.pathname}${location.search}#room=${room}`)
+    join(room, true)
+    const link = linkFor(room)
+    try {
+      await navigator.clipboard.writeText(link)
+      toast('Room open, link copied: send it to whoever you want to play with.')
+    } catch {
+      prompt('Room open. Send this link to whoever you want to play with:', link)
+    }
+  }
+  if (roomToJoin) join(roomToJoin, false)
+  window.addEventListener('hashchange', () => {
+    const room = roomFromHash(location.hash)
+    if (room && room !== (together.state.kind === 'off' ? null : together.state.room)) join(room, false)
+  })
+  if (import.meta.env.DEV) Object.assign((window as unknown as { app: object }).app, { together })
 }
