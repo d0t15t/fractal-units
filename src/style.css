@@ -36,6 +36,10 @@ button:disabled { opacity: 0.4; cursor: default; }
 .logo img { display: block; }
 #toolbar button.icon { min-width: 30px; padding-inline: 6px; font-size: 15px; }
 #toolbar button:disabled { opacity: 0.35; cursor: default; }
+#toolbar .repo { display: inline-flex; padding: 4px 2px 4px 6px; color: var(--muted); opacity: 0.6; }
+#toolbar .repo:hover, #toolbar .repo:focus-visible { color: var(--ink); opacity: 1; }
+#start-overlay a.repo { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+#start-overlay a.repo:hover { color: var(--ink); }
 .sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
 .spacer { flex: 1; }
 .power { border-color: var(--source); }
